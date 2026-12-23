@@ -23,4 +23,10 @@ enum class MusicError {
 
     /** Trois titres en échec de suite : inviter à vérifier les mises à jour. */
     TOO_MANY_FAILURES,
+
+    /** Fonction pas encore écrite dans la source. */
+    NOT_IMPLEMENTED,
+
+    /** Le moteur audio du système manque (libVLC sous Windows). */
+    PLAYER_UNAVAILABLE,
 }

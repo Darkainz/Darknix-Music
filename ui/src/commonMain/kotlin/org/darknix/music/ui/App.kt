@@ -11,14 +11,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
+import org.darknix.music.lecteur.PlaybackController
 import org.darknix.music.ui.resources.Res
 import org.darknix.music.ui.resources.app_name
 import org.darknix.music.ui.resources.tagline
 import org.jetbrains.compose.resources.stringResource
 
-/** Écran provisoire. */
+/** [controller] vaut null tant que le service de lecture n'est pas joint. */
 @Composable
-fun App() {
+fun App(controller: PlaybackController?) {
     Column(
         modifier = Modifier.fillMaxSize().background(Color.Black),
         verticalArrangement = Arrangement.Center,
@@ -26,5 +27,6 @@ fun App() {
     ) {
         BasicText(stringResource(Res.string.app_name), style = TextStyle(color = Color.White, fontSize = 32.sp))
         BasicText(stringResource(Res.string.tagline), style = TextStyle(color = Color.Gray, fontSize = 18.sp))
+        if (controller != null) TestPlayer(controller)
     }
 }
