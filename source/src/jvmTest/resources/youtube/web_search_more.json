@@ -1,0 +1,52 @@
+{
+  "onResponseReceivedCommands": [
+    {
+      "appendContinuationItemsAction": {
+        "continuationItems": [
+          {
+            "itemSectionRenderer": {
+              "contents": [
+                {
+                  "videoRenderer": {
+                    "videoId": "L-h5Cs0Vpj0",
+                    "title": {
+                      "runs": [
+                        {
+                          "text": "Daft Punk - Get Lucky (slowed + reverb)"
+                        }
+                      ]
+                    },
+                    "ownerText": {
+                      "runs": [
+                        {
+                          "text": "Music_SSL"
+                        }
+                      ]
+                    },
+                    "thumbnail": {
+                      "thumbnails": [
+                        {
+                          "url": "https://i.ytimg.com/vi/L-h5Cs0Vpj0/hq720.jpg",
+                          "width": 360,
+                          "height": 202
+                        },
+                        {
+                          "url": "https://i.ytimg.com/vi/L-h5Cs0Vpj0/hq720.jpg",
+                          "width": 720,
+                          "height": 404
+                        }
+                      ]
+                    },
+                    "lengthText": {
+                      "simpleText": "7:30"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

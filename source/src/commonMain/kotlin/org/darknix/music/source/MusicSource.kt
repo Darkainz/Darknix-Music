@@ -12,6 +12,12 @@ import org.darknix.music.domaine.Track
 interface MusicSource {
     suspend fun search(query: String): Outcome<SearchResults>
 
+    /** Page suivante des titres : [SearchResults.continuation] de la précédente. Ne remplit que les titres. */
+    suspend fun searchMore(continuation: String): Outcome<SearchResults>
+
+    /** Octets d'une pochette (JPEG, PNG ou WebP), à décoder par l'appelant. */
+    suspend fun artwork(url: String): Outcome<ByteArray>
+
     suspend fun album(id: String): Outcome<AlbumPage>
 
     suspend fun artist(id: String): Outcome<ArtistPage>

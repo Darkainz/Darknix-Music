@@ -1,0 +1,108 @@
+{
+  "contents": {
+    "twoColumnWatchNextResults": {
+      "playlist": {
+        "playlist": {
+          "contents": [
+            {
+              "playlistPanelVideoRenderer": {
+                "videoId": "5NV6Rdv1a3I",
+                "title": {
+                  "simpleText": "Daft Punk - Get Lucky (Official Audio) ft. Pharrell Williams, Nile Rodgers"
+                },
+                "longBylineText": {
+                  "runs": [
+                    {
+                      "text": "Daft Punk"
+                    }
+                  ]
+                },
+                "thumbnail": {
+                  "thumbnails": [
+                    {
+                      "url": "https://i.ytimg.com/vi/5NV6Rdv1a3I/hqdefault.jpg",
+                      "width": 168,
+                      "height": 94
+                    },
+                    {
+                      "url": "https://i.ytimg.com/vi/5NV6Rdv1a3I/hqdefault.jpg",
+                      "width": 196,
+                      "height": 110
+                    }
+                  ]
+                },
+                "lengthText": {
+                  "simpleText": "4:09"
+                }
+              }
+            },
+            {
+              "playlistPanelVideoRenderer": {
+                "videoId": "qFLhGq0060w",
+                "title": {
+                  "simpleText": "The Weeknd - I Feel It Coming ft. Daft Punk (Official Video)"
+                },
+                "longBylineText": {
+                  "runs": [
+                    {
+                      "text": "The Weeknd"
+                    }
+                  ]
+                },
+                "thumbnail": {
+                  "thumbnails": [
+                    {
+                      "url": "https://i.ytimg.com/vi/qFLhGq0060w/hqdefault.jpg",
+                      "width": 168,
+                      "height": 94
+                    },
+                    {
+                      "url": "https://i.ytimg.com/vi/qFLhGq0060w/hqdefault.jpg",
+                      "width": 196,
+                      "height": 110
+                    }
+                  ]
+                },
+                "lengthText": {
+                  "simpleText": "4:58"
+                }
+              }
+            },
+            {
+              "playlistPanelVideoRenderer": {
+                "videoId": "XXYlFuWEuKI",
+                "title": {
+                  "simpleText": "The Weeknd - Save Your Tears (Official Music Video)"
+                },
+                "longBylineText": {
+                  "runs": [
+                    {
+                      "text": "The Weeknd"
+                    }
+                  ]
+                },
+                "thumbnail": {
+                  "thumbnails": [
+                    {
+                      "url": "https://i.ytimg.com/vi/XXYlFuWEuKI/hqdefault.jpg",
+                      "width": 168,
+                      "height": 94
+                    },
+                    {
+                      "url": "https://i.ytimg.com/vi/XXYlFuWEuKI/hqdefault.jpg",
+                      "width": 196,
+                      "height": 110
+                    }
+                  ]
+                },
+                "lengthText": {
+                  "simpleText": "4:09"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

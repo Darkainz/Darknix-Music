@@ -4,6 +4,7 @@ import com.metrolist.innertubex.extraction.StreamResolveException
 import kotlinx.coroutines.test.runTest
 import org.darknix.music.domaine.MusicError
 import org.darknix.music.domaine.Outcome
+import org.darknix.music.domaine.SearchResults
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,11 +31,12 @@ class YouTubeMappingTest {
     }
 
     @Test
-    fun otherPagesAreNotImplementedYet() =
+    fun albumsAreNotImplementedAndOnlyHttpsArtworkIsFetched() =
         runTest {
             YouTubeMusicSource().use {
-                assertEquals(Outcome.Failure(MusicError.NOT_IMPLEMENTED), it.search("x"))
-                assertEquals(Outcome.Failure(MusicError.NOT_IMPLEMENTED), it.related("x"))
+                assertEquals(Outcome.Failure(MusicError.NOT_IMPLEMENTED), it.album("x"))
+                assertEquals(Outcome.Failure(MusicError.SOURCE_FAILURE), it.artwork("file:///etc/passwd"))
+                assertEquals(Outcome.Success(SearchResults()), it.search("  "))
             }
         }
 }

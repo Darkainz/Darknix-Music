@@ -56,6 +56,9 @@ class QueuePlaybackController(
     /** Titre confié au moteur. Les évènements d'un autre titre, ou reçus quand il est null, sont périmés. */
     private var loadedTrackId: String? = null
     private var playWhenReady = false
+
+    /** Une pause survenue depuis le dernier « Suivant » en attente de la suite de la file. */
+    private var pausedSinceNext = false
     private var pendingSeek: Duration? = null
     private var lastPosition = Duration.ZERO
     private var failurePosition = Duration.ZERO
@@ -93,11 +96,20 @@ class QueuePlaybackController(
                 userJump(target)
             } else if (queue.current != null && nextJob?.isActive != true) {
                 val from = queue.currentIndex
+                // Rien ne change tant que la suite n'est pas là : il n'y en a peut-être aucune.
+                pausedSinceNext = false
                 nextJob =
                     scope.launch {
                         extendIfNeeded()?.join()
                         // La fin naturelle du titre a pu avancer entre-temps.
-                        if (queue.currentIndex == from) queue.next()?.let(::userJump)
+                        if (queue.currentIndex == from) {
+                            queue.next()?.let {
+                                // L'intention de jouer date de l'appui : une pause faite pendant l'attente reste.
+                                playWhenReady = !pausedSinceNext
+                                resetFailures()
+                                jump(it)
+                            }
+                        }
                     }
             }
         }
@@ -111,6 +123,7 @@ class QueuePlaybackController(
 
     private fun pauseNow() {
         playWhenReady = false
+        pausedSinceNext = true
         if (loadedTrackId != null) {
             engine.pause()
         } else if (loadJob?.isActive == true) {
@@ -121,6 +134,7 @@ class QueuePlaybackController(
     override fun resume() =
         command {
             playWhenReady = true
+            pausedSinceNext = false
             val status = mutableState.value.status
             when {
                 loadedTrackId != null -> engine.resume()
@@ -248,7 +262,11 @@ class QueuePlaybackController(
                 // Une longue lecture réussie redonne droit aux réessais (URL expirée, coupure).
                 if (engineState.position > failurePosition + PROGRESS_RESTORING_RETRIES) retries = 0
             }
-            PlaybackStatus.PAUSED -> playWhenReady = false
+            PlaybackStatus.PAUSED -> {
+                // Seule une vraie transition compte : un titre déjà en pause peut répéter son état.
+                if (playWhenReady) pausedSinceNext = true
+                playWhenReady = false
+            }
             PlaybackStatus.ENDED -> {
                 loadedTrackId = null
                 failedTracks = 0
@@ -311,7 +329,9 @@ class QueuePlaybackController(
             jump(target)
             return
         }
-        mutableState.update { it.copy(status = PlaybackStatus.LOADING) }
+        mutableState.update {
+            it.copy(status = if (playWhenReady) PlaybackStatus.LOADING else PlaybackStatus.PAUSED)
+        }
         loadJob =
             scope.launch {
                 extendIfNeeded()?.join()

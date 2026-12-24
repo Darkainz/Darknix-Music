@@ -96,6 +96,10 @@ class FakeSource : MusicSource {
 
     override suspend fun search(query: String): Outcome<SearchResults> = unused()
 
+    override suspend fun searchMore(continuation: String): Outcome<SearchResults> = unused()
+
+    override suspend fun artwork(url: String): Outcome<ByteArray> = unused()
+
     override suspend fun album(id: String): Outcome<AlbumPage> = unused()
 
     override suspend fun artist(id: String): Outcome<ArtistPage> = unused()

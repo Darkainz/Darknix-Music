@@ -38,6 +38,10 @@ kotlin {
             implementation(libs.compose.ui)
             implementation(libs.compose.resources)
         }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.coroutines.test)
+        }
     }
 }
 

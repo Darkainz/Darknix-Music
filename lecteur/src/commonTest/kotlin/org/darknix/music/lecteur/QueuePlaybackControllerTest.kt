@@ -345,6 +345,66 @@ class QueuePlaybackControllerTest {
         }
 
     @Test
+    fun nextWithNothingRelatedLeavesAPausedTrackPaused() =
+        runTest {
+            val player = controller()
+            player.playAll(listOf(track("a")))
+            settle()
+            emit(PlaybackStatus.PLAYING)
+            player.pause()
+            runCurrent()
+            player.next()
+            settle()
+            // Le flux expire ensuite : le rechargement ne doit pas relancer la lecture.
+            engine.emit(PlaybackStatus.FAILED, "a")
+            settle()
+
+            assertEquals(listOf("a", "a"), engine.loads)
+            assertEquals(PlaybackStatus.PAUSED, engine.state.value.status)
+            assertEquals(PlaybackStatus.PAUSED, player.state.value.status)
+        }
+
+    @Test
+    fun aPauseWhileNextWaitsForRelatedIsKept() =
+        runTest {
+            val player = controller()
+            source.related = mapOf("a" to listOf(track("x")))
+            source.latency = 5.seconds
+            player.playAll(listOf(track("a")))
+            runCurrent()
+            player.next()
+            runCurrent()
+            player.pause()
+            settle()
+
+            assertEquals("x", player.currentId)
+            assertEquals(PlaybackStatus.PAUSED, player.state.value.status)
+            assertEquals(PlaybackStatus.PAUSED, engine.state.value.status)
+        }
+
+    @Test
+    fun aPauseAfterTheEndWhileWaitingForRelatedIsKept() =
+        runTest {
+            val player = controller()
+            source.related = mapOf("a" to listOf(track("x")))
+            source.latency = 5.seconds
+            player.playAll(listOf(track("a")))
+            advanceTimeBy(5.seconds)
+            runCurrent()
+            // Le flux de « a » est chargé, la suite de la file pas encore.
+            engine.emit(PlaybackStatus.ENDED)
+            runCurrent()
+            player.pause()
+            runCurrent()
+            assertEquals(PlaybackStatus.PAUSED, player.state.value.status)
+            settle()
+
+            assertEquals("x", player.currentId)
+            assertEquals(PlaybackStatus.PAUSED, player.state.value.status)
+            assertEquals(PlaybackStatus.PAUSED, engine.state.value.status)
+        }
+
+    @Test
     fun stopKeepsTheQueueAndIgnoresLaterEvents() =
         runTest {
             val player = controller()
