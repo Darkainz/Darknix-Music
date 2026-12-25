@@ -117,7 +117,13 @@ internal class SearchHolder(
 }
 
 private fun SearchResults.isEmpty() =
-    tracks.isEmpty() && artists.isEmpty() && playlists.isEmpty() && continuation == null && catalogError == null
+    tracks.isEmpty() &&
+        albums.isEmpty() &&
+        artists.isEmpty() &&
+        playlists.isEmpty() &&
+        continuation == null &&
+        catalogError == null &&
+        albumsError == null
 
 private fun <T> Outcome<T>.toLoadState(isEmpty: (T) -> Boolean): LoadState<T> =
     when (this) {

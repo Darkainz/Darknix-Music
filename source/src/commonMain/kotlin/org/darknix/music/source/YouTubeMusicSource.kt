@@ -11,10 +11,17 @@ import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.pages.ItemsPage
+import com.metrolist.innertubex.pages.PageContinuation
+import com.metrolist.innertubex.pages.SearchFilter
+import com.metrolist.innertubex.pages.YTItem
+import com.metrolist.innertubex.pages.albumPage
 import com.metrolist.innertubex.pages.artistPage
 import com.metrolist.innertubex.pages.moreItems
+import com.metrolist.innertubex.pages.moreSearchResults
 import com.metrolist.innertubex.pages.playlistPage
 import com.metrolist.innertubex.pages.searchPage
+import com.metrolist.innertubex.pages.watchQueue
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.prepareGet
@@ -29,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 import kotlinx.io.readByteArray
 import kotlinx.serialization.json.Json
@@ -42,6 +50,8 @@ import org.darknix.music.domaine.PlaylistPage
 import org.darknix.music.domaine.SearchResults
 import org.darknix.music.domaine.StreamInfo
 import org.darknix.music.domaine.Track
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 enum class StreamQuality {
     HIGH,
@@ -49,8 +59,9 @@ enum class StreamQuality {
 }
 
 /**
- * YouTube, via innertubex. Les titres et la suite automatique viennent du YouTube classique ; les artistes
- * et les playlists de YouTube Music, indisponible dans certaines régions. Seuls les flux directs sont demandés (ni HLS ni SABR).
+ * YouTube, via innertubex. YouTube Music est la source principale ; il est indisponible ou restreint dans
+ * certaines régions, où les titres et la suite automatique viennent alors du YouTube classique. Les albums,
+ * artistes et playlists n'existent que sur YouTube Music. Seuls les flux directs sont demandés (ni HLS ni SABR).
  * Les exceptions de la bibliothèque ne sortent pas d'ici : leurs messages peuvent contenir l'URL signée.
  */
 class YouTubeMusicSource(
@@ -76,40 +87,88 @@ class YouTubeMusicSource(
             )
     }
 
-    override suspend fun stream(trackId: String): Outcome<StreamInfo> =
+    override suspend fun stream(track: Track): Outcome<StreamInfo> =
         background {
-            val stream =
-                extractor.extract(
-                    videoId = trackId,
-                    hints = ContentHints(wantVideo = false).withStreamCapabilities(allowHls = false, allowSabr = false),
-                    audioQuality = quality.toLibrary(),
-                )
-            if (stream == null) Outcome.Failure(MusicError.STREAM_REFUSED) else Outcome.Success(stream.toStreamInfo())
+            streamWithFallback(
+                track,
+                extract = { id -> guarded { extract(id) } },
+                search = { query ->
+                    guarded { Outcome.Success(WebParser.search(webSearch(query = query)).tracks) }
+                },
+            )
         }
+
+    private suspend fun extract(videoId: String): Outcome<StreamInfo> {
+        val stream =
+            extractor.extract(
+                videoId = videoId,
+                hints = ContentHints(wantVideo = false).withStreamCapabilities(allowHls = false, allowSabr = false),
+                audioQuality = quality.toLibrary(),
+            )
+        return if (stream == null) {
+            Outcome.Failure(MusicError.STREAM_REFUSED)
+        } else {
+            Outcome.Success(stream.toStreamInfo())
+        }
+    }
 
     override suspend fun search(query: String): Outcome<SearchResults> =
         background {
             if (query.isBlank()) return@background Outcome.Success(SearchResults())
             coroutineScope {
-                // YouTube Music peut refuser la région : les titres restent utiles sans lui.
-                val music = async { guarded { Outcome.Success(innerTube.searchPage(query).toSearchResults()) } }
-                val videos = WebParser.search(webSearch(query = query))
-                Outcome.Success(mergeSearch(videos.tracks, videos.continuation, music.await()))
+                val catalog = async { catalog { innerTube.searchPage(query).toSearchResults() } }
+                val albums = async { catalog { innerTube.searchPage(query, SearchFilter.ALBUMS).toAlbums() } }
+                val songs =
+                    preferred(
+                        PRIMARY_PATIENCE,
+                        primary = {
+                            Outcome.Success(innerTube.searchPage(query, SearchFilter.SONGS).toSongResults())
+                        },
+                        fallback = { Outcome.Success(WebParser.search(webSearch(query = query)).toSongResults()) },
+                        isEmpty = { it.tracks.isEmpty() },
+                    )
+                when (songs) {
+                    is Outcome.Failure -> songs
+                    is Outcome.Success ->
+                        Outcome.Success(mergeSearch(songs.value, catalog.await(), albums.await()))
+                }
             }
         }
 
+    /** Une réponse de YouTube Music seul : au-delà de [CATALOG_PATIENCE], le reste de la recherche n'attend plus. */
+    private suspend fun <T> catalog(call: suspend () -> T): Outcome<T> =
+        withTimeoutOrNull(CATALOG_PATIENCE) { guarded { Outcome.Success(call()) } }
+            ?: Outcome.Failure(MusicError.SOURCE_FAILURE)
+
     override suspend fun searchMore(continuation: String): Outcome<SearchResults> =
         background {
-            val page = WebParser.search(webSearch(continuation = continuation))
-            Outcome.Success(SearchResults(tracks = page.tracks, continuation = page.continuation))
+            val music = musicContinuation(continuation)
+            Outcome.Success(
+                if (music != null) {
+                    innerTube.moreSearchResults(music).toSongResults()
+                } else {
+                    WebParser.search(webSearch(continuation = continuation)).toSongResults()
+                },
+            )
         }
 
     override suspend fun related(trackId: String): Outcome<List<Track>> =
         background {
-            val mix = WebParser.mix(webNext(trackId, "RD$trackId")).filter { it.id != trackId }
-            val tracks = mix.ifEmpty { WebParser.related(webNext(trackId)).filter { it.id != trackId } }
-            Outcome.Success(tracks)
+            preferred(
+                PRIMARY_PATIENCE,
+                primary = {
+                    val radio = innerTube.watchQueue(trackId, "RDAMVM$trackId")
+                    Outcome.Success(radio.items.items.toRelated(trackId))
+                },
+                fallback = { Outcome.Success(webRelated(trackId)) },
+                isEmpty = { it.isEmpty() },
+            )
         }
+
+    private suspend fun webRelated(trackId: String): List<Track> {
+        val mix = WebParser.mix(webNext(trackId, "RD$trackId")).filter { it.id != trackId }
+        return mix.ifEmpty { WebParser.related(webNext(trackId)).filter { it.id != trackId } }
+    }
 
     override suspend fun artist(id: String): Outcome<ArtistPage> =
         background {
@@ -123,17 +182,24 @@ class YouTubeMusicSource(
             if (page == null) {
                 Outcome.Failure(MusicError.SOURCE_FAILURE)
             } else {
-                val tracks =
-                    collectTracks(page.items) { token ->
-                        // Une page suivante en panne ne doit pas faire perdre les précédentes.
-                        (guarded { Outcome.Success(innerTube.moreItems(token)) } as? Outcome.Success)?.value
-                    }
-                Outcome.Success(PlaylistPage(page.playlist.toDomain(), tracks))
+                Outcome.Success(PlaylistPage(page.playlist.toDomain(), collectTracks(page.items, ::nextItems)))
             }
         }
 
-    /** Pas d'albums à cette étape. */
-    override suspend fun album(id: String): Outcome<AlbumPage> = Outcome.Failure(MusicError.NOT_IMPLEMENTED)
+    override suspend fun album(id: String): Outcome<AlbumPage> =
+        background {
+            val page = innerTube.albumPage(id)
+            if (page == null) {
+                Outcome.Failure(MusicError.SOURCE_FAILURE)
+            } else {
+                val songs = ItemsPage<YTItem>(page.songs, page.songsContinuation)
+                Outcome.Success(albumPageOf(page.album.toDomain(), collectTracks(songs, ::nextItems)))
+            }
+        }
+
+    /** Une page suivante en panne ne doit pas faire perdre les précédentes. */
+    private suspend fun nextItems(token: PageContinuation): ItemsPage<YTItem>? =
+        (guarded { Outcome.Success(innerTube.moreItems(token)) } as? Outcome.Success)?.value
 
     override suspend fun artwork(url: String): Outcome<ByteArray> =
         background {
@@ -179,12 +245,17 @@ class YouTubeMusicSource(
 
 private const val MAX_ARTWORK_BYTES = 4 * 1024 * 1024
 
+/** Attente de YouTube Music avant de prendre la réponse, déjà en route, du YouTube classique. */
+private val PRIMARY_PATIENCE = 2500.milliseconds
+
+private val CATALOG_PATIENCE = 5.seconds
+
 internal suspend fun <T> guardedOn(
     dispatcher: CoroutineDispatcher,
     call: suspend () -> Outcome<T>,
 ): Outcome<T> = withContext(dispatcher) { guarded { call() } }
 
-private inline fun <T> guarded(call: () -> Outcome<T>): Outcome<T> =
+internal inline fun <T> guarded(call: () -> Outcome<T>): Outcome<T> =
     try {
         call()
     } catch (e: CancellationException) {
@@ -193,8 +264,17 @@ private inline fun <T> guarded(call: () -> Outcome<T>): Outcome<T> =
         Outcome.Failure(e.toMusicError())
     }
 
+/**
+ * Vrai si le client qui sert les flux (« VISIONOS ») n'a pas eu de réponse : le verdict rendu vient alors
+ * des autres clients, inutilisables sans PoToken, et ne dit rien du titre.
+ */
+private fun StreamResolveException.unanswered() =
+    diagnostics?.attempts.orEmpty().any {
+        it.clientName == YouTubeClient.VISIONOS.clientName && it.outcome.startsWith("request:")
+    }
+
 internal fun Throwable.toMusicError(): MusicError =
-    when (if (this is StreamResolveException) reason else null) {
+    when (if (this is StreamResolveException && !unanswered()) reason else null) {
         StreamResolveException.Reason.UNAVAILABLE,
         StreamResolveException.Reason.AGE_RESTRICTED,
         StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,

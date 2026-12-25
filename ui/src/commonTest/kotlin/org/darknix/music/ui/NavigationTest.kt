@@ -5,6 +5,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.darknix.music.domaine.Album
 import org.darknix.music.domaine.Playlist
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,6 +47,24 @@ class NavigationTest {
             state.back()
             runCurrent()
             assertTrue(cancelled.isCompleted)
+        }
+
+    @Test
+    fun anAlbumOpensOnItsPageAndOneWithoutPageDoesNot() =
+        runTest {
+            var asked: String? = null
+            val source = FakeSource()
+            source.onAlbum = {
+                asked = it
+                awaitCancellation()
+            }
+            val state = AppState(source, backgroundScope)
+            state.open(Album(null, "Sans page"))
+            assertFalse(state.canGoBack)
+            state.open(Album("a", "Album"))
+            runCurrent()
+            assertEquals("a", asked)
+            assertTrue(state.canGoBack)
         }
 
     @Test

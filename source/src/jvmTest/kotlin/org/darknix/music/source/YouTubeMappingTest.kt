@@ -1,5 +1,7 @@
 package org.darknix.music.source
 
+import com.metrolist.innertubex.extraction.StreamAttemptDiagnostic
+import com.metrolist.innertubex.extraction.StreamDiagnostics
 import com.metrolist.innertubex.extraction.StreamResolveException
 import kotlinx.coroutines.test.runTest
 import org.darknix.music.domaine.MusicError
@@ -22,6 +24,23 @@ class YouTubeMappingTest {
     }
 
     @Test
+    fun aRefusalIsNotDefinitiveWhenThePlayingClientGotNoAnswer() {
+        fun unavailable(
+            client: String,
+            outcome: String,
+        ) = StreamResolveException(
+            StreamResolveException.Reason.UNAVAILABLE,
+            "message",
+            null,
+            StreamDiagnostics(listOf(StreamAttemptDiagnostic(client, "profile", "agent", outcome)), false),
+        ).toMusicError()
+
+        assertEquals(MusicError.SOURCE_FAILURE, unavailable("VISIONOS", "request:PlayerRequestTimeoutException"))
+        assertEquals(MusicError.STREAM_REFUSED, unavailable("VISIONOS", "playability:UNPLAYABLE"))
+        assertEquals(MusicError.STREAM_REFUSED, unavailable("WEB_KIDS", "request:InnerTubeHttpException"))
+    }
+
+    @Test
     fun networkFailuresAreToldApartFromUnexpectedAnswers() {
         val network = StreamResolveException.Reason.NETWORK
         assertEquals(MusicError.NO_NETWORK, refused(network, IOException("coupure")))
@@ -31,10 +50,9 @@ class YouTubeMappingTest {
     }
 
     @Test
-    fun albumsAreNotImplementedAndOnlyHttpsArtworkIsFetched() =
+    fun onlyHttpsArtworkIsFetchedAndABlankSearchAsksNothing() =
         runTest {
             YouTubeMusicSource().use {
-                assertEquals(Outcome.Failure(MusicError.NOT_IMPLEMENTED), it.album("x"))
                 assertEquals(Outcome.Failure(MusicError.SOURCE_FAILURE), it.artwork("file:///etc/passwd"))
                 assertEquals(Outcome.Success(SearchResults()), it.search("  "))
             }

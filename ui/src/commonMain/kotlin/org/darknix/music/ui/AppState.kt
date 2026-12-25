@@ -9,13 +9,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import org.darknix.music.domaine.Album
+import org.darknix.music.domaine.AlbumPage
 import org.darknix.music.domaine.Artist
 import org.darknix.music.domaine.ArtistPage
 import org.darknix.music.domaine.Playlist
 import org.darknix.music.domaine.PlaylistPage
 import org.darknix.music.source.MusicSource
 
-internal enum class ResultsTab { TRACKS, ARTISTS, PLAYLISTS }
+internal enum class ResultsTab { TRACKS, ALBUMS, ARTISTS, PLAYLISTS }
 
 internal sealed interface Screen {
     data object Home : Screen
@@ -38,6 +40,11 @@ internal sealed interface Screen {
     class PlaylistDetail(
         val playlist: Playlist,
         val page: PageHolder<PlaylistPage>,
+    ) : Screen
+
+    class AlbumDetail(
+        val album: Album,
+        val page: PageHolder<AlbumPage>,
     ) : Screen
 
     class ArtistDetail(
@@ -102,6 +109,13 @@ class AppState(
         val scope = childScope()
         val page = PageHolder(scope, { it.tracks.isEmpty() }) { source.playlist(playlist.id) }
         push(Screen.PlaylistDetail(playlist, page), scope)
+    }
+
+    internal fun open(album: Album) {
+        val id = album.id ?: return
+        val scope = childScope()
+        val page = PageHolder(scope, { it.tracks.isEmpty() }) { source.album(id) }
+        push(Screen.AlbumDetail(album, page), scope)
     }
 
     internal fun open(artist: Artist) {

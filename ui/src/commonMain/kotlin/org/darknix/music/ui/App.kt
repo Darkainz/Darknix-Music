@@ -57,6 +57,7 @@ fun App(
                             Screen.Home -> HomeScreen(state)
                             is Screen.Results -> ResultsScreen(state, screen, controller)
                             is Screen.PlaylistDetail -> PlaylistScreen(state, screen, controller)
+                            is Screen.AlbumDetail -> AlbumScreen(state, screen, controller)
                             is Screen.ArtistDetail -> ArtistScreen(state, screen)
                             Screen.NowPlaying -> NowPlayingScreen(state, controller, wide)
                         }

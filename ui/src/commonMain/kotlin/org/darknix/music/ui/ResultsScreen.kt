@@ -2,7 +2,8 @@ package org.darknix.music.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,8 +18,10 @@ import org.darknix.music.lecteur.PlaybackController
 import org.darknix.music.ui.resources.Res
 import org.darknix.music.ui.resources.load_more
 import org.darknix.music.ui.resources.loading
+import org.darknix.music.ui.resources.no_albums
 import org.darknix.music.ui.resources.no_results
 import org.darknix.music.ui.resources.retry
+import org.darknix.music.ui.resources.tab_albums
 import org.darknix.music.ui.resources.tab_artists
 import org.darknix.music.ui.resources.tab_playlists
 import org.darknix.music.ui.resources.tab_tracks
@@ -40,13 +43,20 @@ internal fun ResultsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Tabs(screen: Screen.Results) {
-    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Quatre onglets ne tiennent pas sur une ligne d'un téléphone étroit.
+    FlowRow(
+        Modifier.padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         ResultsTab.entries.forEach { tab ->
             val label =
                 when (tab) {
                     ResultsTab.TRACKS -> Res.string.tab_tracks
+                    ResultsTab.ALBUMS -> Res.string.tab_albums
                     ResultsTab.ARTISTS -> Res.string.tab_artists
                     ResultsTab.PLAYLISTS -> Res.string.tab_playlists
                 }
@@ -71,16 +81,23 @@ private fun ResultList(
     val none =
         when (tab) {
             ResultsTab.TRACKS -> results.tracks.isEmpty() && results.continuation == null
+            ResultsTab.ALBUMS -> results.albums.isEmpty()
             ResultsTab.ARTISTS -> results.artists.isEmpty()
             ResultsTab.PLAYLISTS -> results.playlists.isEmpty()
         }
-    val catalogError = results.catalogError
-    if (none && tab != ResultsTab.TRACKS && catalogError != null) {
+    val catalogError =
+        when (tab) {
+            ResultsTab.TRACKS -> null
+            ResultsTab.ALBUMS -> results.albumsError
+            ResultsTab.ARTISTS, ResultsTab.PLAYLISTS -> results.catalogError
+        }
+    if (none && catalogError != null) {
         CatalogError(screen.search, catalogError)
         return
     }
     if (none) {
-        Message(stringResource(Res.string.no_results))
+        // Une liste d'albums vide peut venir de la région : YouTube Music est leur seule source.
+        Message(stringResource(if (tab == ResultsTab.ALBUMS) Res.string.no_albums else Res.string.no_results))
         return
     }
     val memory = LocalFocusMemory.current
@@ -105,6 +122,16 @@ private fun ResultList(
                     item(key = "more") { MoreButton(screen.search, memory) }
                 }
             }
+            ResultsTab.ALBUMS ->
+                itemsIndexed(results.albums, key = { _, album -> album.id.orEmpty() }) { index, album ->
+                    ListRow(
+                        title = album.title,
+                        detail = album.artists.joinToString { it.name },
+                        artworkUrl = album.artworkUrl,
+                        onClick = { state.open(album) },
+                        modifier = Modifier.rememberedFocus("album:${album.id}", isDefault = index == 0),
+                    )
+                }
             ResultsTab.ARTISTS ->
                 itemsIndexed(results.artists, key = { index, artist -> "$index:${artist.id}" }) { index, artist ->
                     ListRow(

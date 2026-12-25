@@ -3,7 +3,7 @@
     <string name="app_name">Darknix Music</string>
     <string name="tagline">Lecteur de musique libre</string>
     <string name="search">Rechercher</string>
-    <string name="search_hint">Titre, artiste ou playlist</string>
+    <string name="search_hint">Titre, album, artiste ou playlist</string>
     <string name="back">Retour</string>
     <string name="now_playing">En cours</string>
     <string name="nothing_playing">Aucun titre en cours.</string>
@@ -13,9 +13,12 @@
     <string name="retry">Réessayer</string>
     <string name="load_more">Plus de titres</string>
     <string name="tab_tracks">Titres</string>
+    <string name="tab_albums">Albums</string>
     <string name="tab_artists">Artistes</string>
     <string name="tab_playlists">Playlists</string>
     <string name="empty_playlist">Aucun titre lisible dans cette playlist.</string>
+    <string name="empty_album">Aucun titre lisible dans cet album. YouTube Music ne le propose peut-être pas dans votre région.</string>
+    <string name="no_albums">Aucun album trouvé. Les albums viennent de YouTube Music, qui ne les propose peut-être pas dans votre région.</string>
     <string name="empty_artist">Aucune playlist pour cet artiste.</string>
     <string name="play_all">Tout lire</string>
     <string name="previous">Précédent</string>
@@ -31,11 +34,12 @@
     <string name="status_paused">En pause</string>
     <string name="status_ended">Terminé</string>
     <string name="status_failed">Échec</string>
-    <string name="catalog_unavailable">Artistes et playlists indisponibles : YouTube Music n’a pas répondu correctement. Il est peut-être bloqué dans votre région. La recherche de titres fonctionne.</string>
+    <string name="catalog_unavailable">Indisponible : YouTube Music n’a pas répondu correctement. Il est peut-être bloqué dans votre région. La recherche de titres fonctionne.</string>
     <string name="error_no_network">Pas de réseau.</string>
     <string name="error_stream_refused">Ce titre n’est pas disponible.</string>
     <string name="error_source_failure">La source a répondu de façon inattendue.</string>
     <string name="error_too_many_failures">Trop d’échecs de suite. Vérifiez qu’une mise à jour existe.</string>
+    <string name="error_too_many_unavailable">Plusieurs titres de suite sont indisponibles, peut-être dans votre région.</string>
     <string name="error_not_implemented">Fonction pas encore disponible.</string>
     <string name="error_player_unavailable">Lecteur audio introuvable : installez VLC (64 bits).</string>
 </resources>
