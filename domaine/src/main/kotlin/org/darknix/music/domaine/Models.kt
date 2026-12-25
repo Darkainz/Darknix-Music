@@ -40,8 +40,9 @@ data class AlbumPage(
 
 data class ArtistPage(
     val artist: Artist,
-    val tracks: List<Track>,
-    val albums: List<Album>,
+    val tracks: List<Track> = emptyList(),
+    val albums: List<Album> = emptyList(),
+    val playlists: List<Playlist> = emptyList(),
 )
 
 data class PlaylistPage(
@@ -54,15 +55,29 @@ data class SearchResults(
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
+    /** Jeton opaque pour la page suivante des titres ; null s'il n'y en a pas. */
+    val continuation: String? = null,
+    /** Panne de la recherche des artistes et des playlists : leurs listes vides ne veulent rien dire. */
+    val catalogError: MusicError? = null,
+    /** Panne de la recherche des albums, faite à part. */
+    val albumsError: MusicError? = null,
 )
 
 data class StreamInfo(
     val url: String,
     val mimeType: String,
     val headers: Map<String, String> = emptyMap(),
+    /** Taille totale en octets, si la source la connaît. */
+    val contentLength: Long? = null,
+    /** Taille maximale d'une requête « Range » : le flux se lit par plages bornées. */
+    val chunkSizeBytes: Long = DEFAULT_CHUNK_SIZE_BYTES,
 ) {
     // L'URL signée contient l'adresse IP : elle ne doit pas finir dans un journal.
-    override fun toString(): String = "StreamInfo(mimeType=$mimeType)"
+    override fun toString(): String = "StreamInfo(mimeType=$mimeType, contentLength=$contentLength)"
+
+    companion object {
+        const val DEFAULT_CHUNK_SIZE_BYTES = 512L * 1024
+    }
 }
 
 /** Paroles synchronisées. */

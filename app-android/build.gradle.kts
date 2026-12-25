@@ -30,5 +30,9 @@ android {
 
 dependencies {
     implementation(project(":ui"))
+    implementation(project(":lecteur"))
+    implementation(project(":source"))
+    implementation(libs.coroutines.android)
+    implementation(libs.media3.session)
     implementation(libs.activity.compose)
 }

@@ -11,6 +11,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Uniquement pour innertubex et ses briques.
+        maven("https://jitpack.io") {
+            content { includeGroupByRegex("com\\.github\\.MetrolistGroup.*") }
+        }
     }
 }
 

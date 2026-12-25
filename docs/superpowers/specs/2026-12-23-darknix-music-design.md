@@ -130,6 +130,31 @@ Ensuite : lecteur et file d'attente → recherche et pages → bibliothèque →
 - Compose Multiplatform 1.12.2 et non 1.13.0, qui exigerait compileSdk 37.1.
 - À l'étape 2, `lecteur` devra devenir multiplateforme pour accueillir Media3 et libVLC.
 
+### Résultat de l'étape 2
+
+- La lecture progressive fonctionne sur l'émulateur Android TV (arrière-plan et touches média compris) et avec libVLC sous Windows (sortie coupée).
+- **Non livré : la continuation par titres proches (section 12).** La requête radio anonyme n'a renvoyé que le titre de départ. À étudier à l'étape 3.
+- Connu : si l'on met en pause pendant l'attente des titres proches puis qu'ils arrivent, la lecture reprend. Inatteignable tant que la continuation n'existe pas.
+- Sous Windows, une lecture réseau bloquée peut retarder le titre suivant jusqu'à 15 s.
+
+### Étape 3 : plan validé le 23 décembre 2026
+
+YouTube Music répond « indisponible dans votre région » sur la connexion de développement. La recherche de titres et la suite automatique passent donc par le YouTube classique. Un VPN sur l'appareil pourra redonner YouTube Music ; l'application n'en contient pas.
+
+- **Écrans :** accueil avec recherche et accès à « En cours » ; résultats (titres = vidéos YouTube, artistes, playlists) ; page playlist avec « Tout lire » (500 titres au plus) ; page artiste (playlists seulement) ; lecture en cours (pochette, commandes, file).
+- **Recherche :** titres par `InnerTube.search(WEB)` et sa continuation ; artistes et playlists par `searchPage` ; pages par `artistPage` et `playlistPage` avec `moreItems`.
+- **Suite automatique :** `next(WEB, videoId, "RD<id>")` ; si vide, les vidéos liées de `next(WEB, videoId)`.
+- **Dépendance ajoutée :** `kotlinx-serialization-json`. Les pochettes sont chargées sans bibliothèque d'images.
+- **Reportés :** albums, favoris, récents, playlists personnelles, paroles, navigation latérale TV (étape 6), QR code, réglages et avis de version (après l'étape 4).
+- **Terminé quand :** un titre cherché s'écoute en entier sur émulateur téléphone, émulateur TV et Windows ; tout se pilote à la télécommande avec sélection visible et retour cohérent ; « Réessayer » sans réseau, distinct de « Aucun résultat » ; FR et EN ; aucune adresse de flux dans les journaux.
+
+### Résultat de l'étape 3 (24 décembre 2026)
+
+- Recherche, lecture, suite automatique et pages vérifiées sur les émulateurs TV et tablette. Disposition téléphone étroite et fenêtre Windows non essayées.
+- Avec un VPN gratuit actif, la plupart des flux sont refusés ; sans VPN, YouTube Music n'offre qu'un catalogue restreint.
+- **Limite :** les titres des chaînes « Artiste - Topic » (catalogue YouTube Music) sont refusés ici, donc « Tout lire » échoue sur les playlists qui en sont faites. La cause régionale est probable, non prouvée. Piste : les remplacer par une vidéo ordinaire équivalente.
+- YouTube Music en source principale : approuvé, à faire ensuite ; utile seulement là où il est disponible.
+
 ## 10. Vérification
 
 - Tests automatiques : file d'attente, bibliothèque, choix et calage des paroles, `source` avec des réponses enregistrées.

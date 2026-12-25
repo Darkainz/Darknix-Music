@@ -6,6 +6,10 @@ plugins {
 
 dependencies {
     implementation(project(":ui"))
+    implementation(project(":lecteur"))
+    implementation(project(":source"))
+    // Dispatchers.Main sur le bureau.
+    implementation(libs.coroutines.swing)
     implementation(compose.desktop.currentOs)
 }
 
