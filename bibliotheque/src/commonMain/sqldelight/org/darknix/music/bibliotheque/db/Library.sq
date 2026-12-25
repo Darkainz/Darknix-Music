@@ -1,0 +1,151 @@
+-- Schéma v1. Aucune adresse de flux n'est enregistrée.
+-- Toute modification du schéma passe par un fichier de migration « .sqm ».
+
+-- Jamais de « INSERT OR REPLACE » sur cette table : la suppression implicite effacerait en cascade
+-- les favoris et les playlists du titre.
+CREATE TABLE track (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    album_id TEXT,
+    album_title TEXT,
+    album_artwork_url TEXT,
+    duration_ms INTEGER,
+    artwork_url TEXT
+);
+
+CREATE TABLE track_artist (
+    track_id TEXT NOT NULL REFERENCES track(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    artist_id TEXT,
+    name TEXT NOT NULL,
+    artwork_url TEXT,
+    PRIMARY KEY (track_id, position)
+);
+
+CREATE TABLE favorite (
+    track_id TEXT NOT NULL PRIMARY KEY REFERENCES track(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL
+);
+
+CREATE TABLE playlist (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    position INTEGER NOT NULL
+);
+
+CREATE TABLE playlist_track (
+    playlist_id TEXT NOT NULL REFERENCES playlist(id) ON DELETE CASCADE,
+    track_id TEXT NOT NULL REFERENCES track(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (playlist_id, track_id)
+);
+
+CREATE INDEX playlist_track_track ON playlist_track(track_id);
+
+CREATE TABLE history (
+    track_id TEXT NOT NULL PRIMARY KEY REFERENCES track(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL
+);
+
+insertTrackIfAbsent:
+INSERT OR IGNORE INTO track(id, title) VALUES (?, ?);
+
+updateTrack:
+UPDATE track SET
+    title = :title,
+    album_id = :albumId,
+    album_title = :albumTitle,
+    album_artwork_url = :albumArtworkUrl,
+    duration_ms = :durationMs,
+    artwork_url = :artworkUrl
+WHERE id = :id;
+
+selectTrack:
+SELECT * FROM track WHERE id = ?;
+
+deleteArtists:
+DELETE FROM track_artist WHERE track_id = ?;
+
+insertArtist:
+INSERT INTO track_artist(track_id, position, artist_id, name, artwork_url) VALUES (?, ?, ?, ?, ?);
+
+deleteOrphanTracks:
+DELETE FROM track
+WHERE id NOT IN (SELECT track_id FROM favorite)
+    AND id NOT IN (SELECT track_id FROM playlist_track)
+    AND id NOT IN (SELECT track_id FROM history);
+
+-- Un titre déjà en favori garde sa place.
+insertFavorite:
+INSERT OR IGNORE INTO favorite(track_id, position)
+VALUES (?, (SELECT coalesce(max(position), 0) + 1 FROM favorite));
+
+deleteFavorite:
+DELETE FROM favorite WHERE track_id = ?;
+
+selectFavorites:
+SELECT track.id, track.title, track.album_id, track.album_title, track.album_artwork_url, track.duration_ms,
+    track.artwork_url, track_artist.artist_id, track_artist.name AS artist_name,
+    track_artist.artwork_url AS artist_artwork_url
+FROM favorite
+JOIN track ON track.id = favorite.track_id
+LEFT JOIN track_artist ON track_artist.track_id = track.id
+ORDER BY favorite.position DESC, track_artist.position;
+
+insertPlaylist:
+INSERT INTO playlist(id, title, position)
+VALUES (?, ?, (SELECT coalesce(max(position), 0) + 1 FROM playlist));
+
+selectPlaylists:
+SELECT id, title FROM playlist ORDER BY position;
+
+countPlaylist:
+SELECT count(*) FROM playlist WHERE id = ?;
+
+deletePlaylist:
+DELETE FROM playlist WHERE id = ?;
+
+-- Un titre déjà dans la playlist garde sa place.
+insertPlaylistTrack:
+INSERT OR IGNORE INTO playlist_track(playlist_id, track_id, position)
+VALUES (
+    :playlistId,
+    :trackId,
+    (SELECT coalesce(max(position), 0) + 1 FROM playlist_track WHERE playlist_id = :playlistId)
+);
+
+deletePlaylistTrack:
+DELETE FROM playlist_track WHERE playlist_id = ? AND track_id = ?;
+
+selectPlaylistTracks:
+SELECT track.id, track.title, track.album_id, track.album_title, track.album_artwork_url, track.duration_ms,
+    track.artwork_url, track_artist.artist_id, track_artist.name AS artist_name,
+    track_artist.artwork_url AS artist_artwork_url
+FROM playlist_track
+JOIN track ON track.id = playlist_track.track_id
+LEFT JOIN track_artist ON track_artist.track_id = track.id
+WHERE playlist_track.playlist_id = ?
+ORDER BY playlist_track.position, track_artist.position;
+
+deleteHistoryEntry:
+DELETE FROM history WHERE track_id = ?;
+
+insertHistory:
+INSERT INTO history(track_id, position)
+VALUES (?, (SELECT coalesce(max(position), 0) + 1 FROM history));
+
+trimHistory:
+DELETE FROM history
+WHERE track_id NOT IN (SELECT track_id FROM history ORDER BY position DESC LIMIT :keep);
+
+clearHistory:
+DELETE FROM history;
+
+selectHistory:
+SELECT track.id, track.title, track.album_id, track.album_title, track.album_artwork_url, track.duration_ms,
+    track.artwork_url, track_artist.artist_id, track_artist.name AS artist_name,
+    track_artist.artwork_url AS artist_artwork_url
+FROM history
+JOIN track ON track.id = history.track_id
+LEFT JOIN track_artist ON track_artist.track_id = track.id
+ORDER BY history.position DESC, track_artist.position;

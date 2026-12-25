@@ -17,10 +17,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.darknix.music.bibliotheque.LibraryState
 import org.darknix.music.domaine.Diagnostics
 import org.darknix.music.lecteur.Media3AudioEngine
 import org.darknix.music.lecteur.PlaybackController
@@ -28,6 +30,7 @@ import org.darknix.music.lecteur.PlaybackStatus
 import org.darknix.music.lecteur.QueuePlaybackController
 import org.darknix.music.source.MusicSource
 import org.darknix.music.source.YouTubeMusicSource
+import org.darknix.music.ui.recordHistory
 import kotlin.time.Duration.Companion.minutes
 
 /** Possède le moteur et le contrôleur : la lecture continue quand l'application n'est plus à l'écran. */
@@ -48,6 +51,7 @@ class PlaybackService : MediaSessionService() {
     private lateinit var engine: Media3AudioEngine
     private lateinit var controller: PlaybackController
     private lateinit var session: MediaSession
+    private lateinit var library: StateFlow<LibraryState>
 
     /** Accès direct de l'interface, dans le même processus. */
     inner class LocalBinder : Binder() {
@@ -56,6 +60,9 @@ class PlaybackService : MediaSessionService() {
 
         val source: MusicSource
             get() = this@PlaybackService.source
+
+        val library: StateFlow<LibraryState>
+            get() = this@PlaybackService.library
     }
 
     override fun onCreate() {
@@ -79,6 +86,9 @@ class PlaybackService : MediaSessionService() {
                 .collect { sessionPlayer.refresh() }
         }
         holdLocksWhileLoading()
+        library = ProcessLibrary.get(this)
+        // Ici et non dans l'écran : les titres écoutés écran éteint comptent aussi.
+        scope.launch { recordHistory(controller.state, library) }
     }
 
     /**

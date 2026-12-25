@@ -30,7 +30,9 @@ android {
 
 dependencies {
     implementation(project(":ui"))
+    implementation(project(":bibliotheque"))
     implementation(project(":lecteur"))
+    implementation(project(":paroles"))
     implementation(project(":source"))
     implementation(libs.coroutines.android)
     implementation(libs.media3.session)

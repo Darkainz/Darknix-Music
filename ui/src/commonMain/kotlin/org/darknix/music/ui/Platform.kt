@@ -8,3 +8,7 @@ internal expect val keyboardOpensOnFocus: Boolean
 /** Sur une télé, seule la télécommande sert : le focus doit toujours pouvoir être donné. */
 @Composable
 internal expect fun isTelevision(): Boolean
+
+/** Tant qu'il est affiché, l'écran ne s'éteint pas et l'économiseur ne démarre pas (Android seulement). */
+@Composable
+internal expect fun KeepScreenOn()

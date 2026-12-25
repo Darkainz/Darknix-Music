@@ -23,6 +23,7 @@ import org.darknix.music.lecteur.PlaybackController
 import org.darknix.music.ui.resources.Res
 import org.darknix.music.ui.resources.app_name
 import org.darknix.music.ui.resources.back
+import org.darknix.music.ui.resources.library_write_failed
 import org.darknix.music.ui.resources.now_playing
 import org.jetbrains.compose.resources.stringResource
 
@@ -60,8 +61,17 @@ fun App(
                             is Screen.AlbumDetail -> AlbumScreen(state, screen, controller)
                             is Screen.ArtistDetail -> ArtistScreen(state, screen)
                             Screen.NowPlaying -> NowPlayingScreen(state, controller, wide)
+                            is Screen.Favorites -> FavoritesScreen(state, screen, controller)
+                            is Screen.Recents -> RecentsScreen(state, screen, controller)
+                            is Screen.Playlists -> PlaylistsScreen(state, screen)
+                            is Screen.LocalPlaylist -> LocalPlaylistScreen(state, screen, controller)
+                            is Screen.ConfirmDeletion -> ConfirmDeletionScreen(state, screen)
+                            Screen.ConfirmHistoryClearing -> ConfirmHistoryClearingScreen(state)
                         }
                     }
+                }
+                if (state.writeFailed) {
+                    Label(stringResource(Res.string.library_write_failed), color = Palette.error, maxLines = 2)
                 }
                 // Recréée avec chaque écran : sinon, seule à survivre, elle prendrait le focus au passage.
                 if (entry.screen != Screen.NowPlaying) key(entry.id) { NowPlayingBar(state, controller) }

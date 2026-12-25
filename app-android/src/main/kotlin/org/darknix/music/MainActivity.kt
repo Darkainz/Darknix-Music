@@ -17,8 +17,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.darknix.music.lecteur.PlaybackController
+import org.darknix.music.paroles.LrclibLyricsProvider
 import org.darknix.music.ui.App
 import org.darknix.music.ui.AppState
+
+/** Un seul fournisseur par processus : son cache et l'attente qu'impose LRCLIB survivent à l'écran. */
+private val processLyrics by lazy { LrclibLyricsProvider() }
 
 class MainActivity : ComponentActivity() {
     private var controller by mutableStateOf<PlaybackController?>(null)
@@ -34,7 +38,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 val service = binder as PlaybackService.LocalBinder
                 controller = service.controller
-                if (appState == null) appState = AppState(service.source, scope)
+                if (appState == null) appState = AppState(service.source, scope, service.library, processLyrics)
             }
 
             override fun onServiceDisconnected(name: ComponentName) {

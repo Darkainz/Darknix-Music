@@ -7,16 +7,30 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import org.darknix.music.bibliotheque.Library
+import org.darknix.music.bibliotheque.LibraryState
 import org.darknix.music.domaine.Album
 import org.darknix.music.domaine.AlbumPage
 import org.darknix.music.domaine.Artist
 import org.darknix.music.domaine.ArtistPage
+import org.darknix.music.domaine.Lyrics
+import org.darknix.music.domaine.Outcome
 import org.darknix.music.domaine.Playlist
 import org.darknix.music.domaine.PlaylistPage
+import org.darknix.music.domaine.Track
+import org.darknix.music.paroles.LyricsProvider
 import org.darknix.music.source.MusicSource
 
 internal enum class ResultsTab { TRACKS, ALBUMS, ARTISTS, PLAYLISTS }
@@ -55,6 +69,38 @@ internal sealed interface Screen {
     ) : Screen
 
     data object NowPlaying : Screen
+
+    class Favorites(
+        val tracks: StateFlow<LibraryList<Track>>,
+    ) : Screen
+
+    class Recents(
+        val tracks: StateFlow<LibraryList<Track>>,
+    ) : Screen
+
+    /** La liste des playlists. Avec [adding], elle sert à choisir où ajouter ce titre. */
+    class Playlists(
+        val playlists: StateFlow<LibraryList<Playlist>>,
+        val adding: Track?,
+    ) : Screen {
+        val name = TextFieldState()
+    }
+
+    class LocalPlaylist(
+        val playlist: Playlist,
+        val tracks: StateFlow<LibraryList<Track>>,
+    ) : Screen
+
+    class ConfirmDeletion(
+        val playlist: Playlist,
+    ) : Screen
+
+    data object ConfirmHistoryClearing : Screen
+}
+
+/** Sans fournisseur, rien n'est demandé à personne. */
+private object NoLyrics : LyricsProvider {
+    override suspend fun find(track: Track): Outcome<Lyrics?> = Outcome.Success(null)
 }
 
 /** Un écran empilé, avec ce qu'il faut retrouver au retour. */
@@ -74,14 +120,24 @@ internal class NavEntry(
 class AppState(
     internal val source: MusicSource,
     private val parentScope: CoroutineScope,
+    internal val library: StateFlow<LibraryState> = MutableStateFlow(LibraryState.Unavailable(newer = false)),
+    lyricsProvider: LyricsProvider = NoLyrics,
 ) {
     private var nextId = 0
     private val stack = mutableStateListOf(entry(Screen.Home, childScope()))
     internal val artworks = ArtworkCache(source)
+    internal val lyrics = LyricsHolder(lyricsProvider, childScope())
+
+    /** Les paroles à la place de la file, sur « En cours ». */
+    internal var showLyrics by mutableStateOf(false)
     internal val query = TextFieldState()
     internal var queryText: String
         get() = query.text.toString()
         set(value) = query.setTextAndPlaceCursorAtEnd(value)
+
+    /** La dernière écriture dans la bibliothèque a échoué. */
+    internal var writeFailed by mutableStateOf(false)
+        private set
 
     internal val current: NavEntry get() = stack.last()
 
@@ -91,6 +147,7 @@ class AppState(
     fun back(): Boolean {
         if (!canGoBack) return false
         stack.removeAt(stack.lastIndex).scope.cancel()
+        writeFailed = false
         current.focus.arm()
         return true
     }
@@ -134,10 +191,113 @@ class AppState(
         if (current.screen != Screen.NowPlaying) push(Screen.NowPlaying, childScope())
     }
 
+    internal fun openFavorites() = openList { Screen.Favorites(libraryList(it) { library -> library.favorites }) }
+
+    internal fun openRecents() = openList { Screen.Recents(libraryList(it) { library -> library.history }) }
+
+    internal fun openPlaylists(adding: Track? = null) =
+        openList { scope -> Screen.Playlists(libraryList(scope) { it.playlists }, adding) }
+
+    internal fun open(
+        playlist: Playlist,
+        local: Boolean,
+    ) {
+        if (!local) return open(playlist)
+        openList { scope ->
+            Screen.LocalPlaylist(playlist, libraryList(scope) { it.playlistTracks(playlist.id) })
+        }
+    }
+
+    internal fun askToDelete(playlist: Playlist) = openList { Screen.ConfirmDeletion(playlist) }
+
+    internal fun askToClearHistory() = openList { Screen.ConfirmHistoryClearing }
+
+    /** Les identifiants des favoris ; null tant que la bibliothèque ne peut pas servir. */
+    internal fun favoriteIds(): Flow<Set<String>?> =
+        library.lists { it.favorites }.map { list ->
+            (list as? LibraryList.Items)?.values?.mapTo(mutableSetOf()) { it.id }
+        }
+
+    internal fun setFavorite(
+        track: Track,
+        favorite: Boolean,
+    ) = write { setFavorite(track, favorite) }
+
+    /** Depuis le choix d'une playlist : ajoute le titre retenu à l'ouverture, puis revient. */
+    internal fun addTo(playlist: Playlist) {
+        val track = (current.screen as? Screen.Playlists)?.adding ?: return
+        write { addToPlaylist(playlist.id, track) }
+        back()
+    }
+
+    /** Crée la playlist nommée dans le champ, et y met le titre à ajouter s'il y en a un. */
+    internal fun createPlaylist() {
+        val screen = current.screen as? Screen.Playlists ?: return
+        val title =
+            screen.name.text
+                .toString()
+                .trim()
+        if (title.isEmpty()) return
+        screen.name.setTextAndPlaceCursorAtEnd("")
+        val track = screen.adding
+        write {
+            val playlist = createPlaylist(title)
+            if (track != null) addToPlaylist(playlist.id, track)
+        }
+        if (track != null) back()
+    }
+
+    internal fun removeFromPlaylist(
+        playlistId: String,
+        trackId: String,
+    ) = write { removeFromPlaylist(playlistId, trackId) }
+
+    /** Après confirmation : supprime la playlist et quitte aussi son écran, qui n'a plus d'objet. */
+    internal fun confirmDeletion() {
+        val playlist = (current.screen as? Screen.ConfirmDeletion)?.playlist ?: return
+        write { deletePlaylist(playlist.id) }
+        back()
+        if ((current.screen as? Screen.LocalPlaylist)?.playlist?.id == playlist.id) back()
+    }
+
+    internal fun confirmHistoryClearing() {
+        if (current.screen != Screen.ConfirmHistoryClearing) return
+        write { clearHistory() }
+        back()
+        // Le bouton d'effacement disparaît avec la liste.
+        current.focus.reset()
+    }
+
+    /** Écrit dans la portée de l'application : l'écran d'où part la demande peut se fermer aussitôt. */
+    private fun write(action: suspend Library.() -> Unit) {
+        val ready = library.value as? LibraryState.Ready ?: return
+        writeFailed = false
+        parentScope.launch {
+            try {
+                ready.library.action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                writeFailed = true
+            }
+        }
+    }
+
+    private fun <T> libraryList(
+        scope: CoroutineScope,
+        query: (Library) -> Flow<List<T>>,
+    ): StateFlow<LibraryList<T>> = library.lists(query).stateIn(scope, SharingStarted.Eagerly, LibraryList.Loading)
+
+    private fun openList(screen: (CoroutineScope) -> Screen) {
+        val scope = childScope()
+        push(screen(scope), scope)
+    }
+
     private fun push(
         screen: Screen,
         scope: CoroutineScope,
     ) {
+        writeFailed = false
         stack.add(entry(screen, scope))
     }
 

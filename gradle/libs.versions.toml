@@ -9,6 +9,7 @@ innertubex = "v0.14.0"
 ktor = "3.6.2"
 media3 = "1.11.2"
 vlcj = "4.12.1"
+sqldelight = "2.4.1"
 ktlintPlugin = "14.2.0"
 compileSdk = "37"
 minSdk = "26"
@@ -33,6 +34,8 @@ media3-datasource = { module = "androidx.media3:media3-datasource", version.ref 
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 vlcj = { module = "uk.co.caprica:vlcj", version.ref = "vlcj" }
+sqldelight-android-driver = { module = "app.cash.sqldelight:android-driver", version.ref = "sqldelight" }
+sqldelight-jvm-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 
 [plugins]
@@ -42,4 +45,5 @@ compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "
 compose = { id = "org.jetbrains.compose", version.ref = "compose" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintPlugin" }
