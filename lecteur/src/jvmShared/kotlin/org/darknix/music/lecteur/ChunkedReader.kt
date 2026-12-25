@@ -8,6 +8,8 @@ import java.util.concurrent.Executors
 /** Échec de lecture du flux. Sans cause ni URL : le message peut finir dans un journal. */
 class StreamReadException(
     val error: MusicError,
+    /** Statut HTTP de la réponse refusée, ou null. */
+    val httpStatus: Int? = null,
 ) : IOException("stream read failed: $error")
 
 /** Réponse à une requête « Range ». [cancel] coupe la connexion, depuis n'importe quel fil. */
@@ -53,6 +55,11 @@ class ChunkedReader(
 
     @Volatile
     private var response: RangeResponse? = null
+
+    /** Statut HTTP du dernier échec, ou null. */
+    @Volatile
+    var failureStatus: Int? = null
+        private set
 
     @Volatile
     private var closed = false
@@ -101,6 +108,7 @@ class ChunkedReader(
             position = target
         }
         failure = null
+        failureStatus = null
         return true
     }
 
@@ -129,7 +137,8 @@ class ChunkedReader(
             try {
                 fetcher.fetch(position, end)
             } catch (e: StreamReadException) {
-                fail(e.error)
+                failureStatus = e.httpStatus
+                fail(e.error, e.httpStatus)
             }
         if (opened == null) {
             // Fin annoncée plus loin que la position : le flux est plus court que prévu.
@@ -152,9 +161,12 @@ class ChunkedReader(
         }
     }
 
-    private fun fail(error: MusicError): Nothing {
+    private fun fail(
+        error: MusicError,
+        httpStatus: Int? = null,
+    ): Nothing {
         failure = error
-        throw StreamReadException(error)
+        throw StreamReadException(error, httpStatus)
     }
 
     private companion object {

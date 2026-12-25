@@ -30,6 +30,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.darknix.music.domaine.MusicError
@@ -63,9 +65,14 @@ internal fun Modifier.provisionalFocus(): Modifier {
 
 @Composable
 private fun RequestFocus(requester: FocusRequester) {
+    val television = isTelevision()
+    val inputMode = LocalInputModeManager.current
     LaunchedEffect(requester) {
         // L'élément doit être placé avant de pouvoir prendre le focus.
         withFrameNanos { }
+        // En mode tactile, seul un champ de saisie prend le focus. Les touches consommées par le
+        // clavier à l'écran ne font pas sortir de ce mode : sur une télé, on en sort nous-mêmes.
+        if (television) inputMode.requestInputMode(InputMode.Keyboard)
         requester.requestFocus()
     }
 }

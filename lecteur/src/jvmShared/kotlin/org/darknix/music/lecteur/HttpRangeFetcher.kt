@@ -1,5 +1,7 @@
 package org.darknix.music.lecteur
 
+import org.darknix.music.domaine.DiagnosticStep
+import org.darknix.music.domaine.Diagnostics
 import org.darknix.music.domaine.MusicError
 import org.darknix.music.domaine.StreamInfo
 import java.io.IOException
@@ -11,10 +13,57 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** Lecteur par plages bornées d'un flux, avec ses en-têtes. */
-fun StreamInfo.openReader(): ChunkedReader =
-    ChunkedReader(HttpRangeFetcher(url, headers), chunkSizeBytes, contentLength)
+fun StreamInfo.openReader(
+    diagnostics: Diagnostics = Diagnostics.NONE,
+    trackId: String? = null,
+): ChunkedReader {
+    val fetcher = HttpRangeFetcher(url, headers)
+    val observed = if (diagnostics.isEnabled) fetcher.logged(diagnostics, trackId) else fetcher
+    return ChunkedReader(observed, chunkSizeBytes, contentLength)
+}
+
+/** Journalise la première plage, les plages lentes et les échecs : durée et statut, sans adresse. */
+private fun RangeFetcher.logged(
+    diagnostics: Diagnostics,
+    trackId: String?,
+): RangeFetcher {
+    val fetcher = this
+    return object : RangeFetcher {
+        override fun cancel() = fetcher.cancel()
+
+        override fun fetch(
+            start: Long,
+            endInclusive: Long,
+        ): RangeResponse? {
+            val mark = TimeSource.Monotonic.markNow()
+            val response =
+                try {
+                    fetcher.fetch(start, endInclusive)
+                } catch (e: StreamReadException) {
+                    diagnostics.log(
+                        DiagnosticStep.MEDIA,
+                        trackId,
+                        reason = e.error.name,
+                        http = e.httpStatus,
+                        elapsed = mark.elapsedNow(),
+                    )
+                    throw e
+                }
+            val elapsed = mark.elapsedNow()
+            if (start == 0L || elapsed >= SLOW_RANGE) {
+                val reason = if (start == 0L) "first_range" else "slow_range"
+                diagnostics.log(DiagnosticStep.MEDIA, trackId, reason = reason, elapsed = elapsed)
+            }
+            return response
+        }
+    }
+}
+
+private val SLOW_RANGE = 2.seconds
 
 /** Requêtes « Range » en HTTP. Aucune exception d'origine ne sort : leurs messages contiennent l'URL. */
 internal class HttpRangeFetcher(
@@ -99,8 +148,9 @@ internal class HttpRangeFetcher(
                     status == RANGE_NOT_SATISFIABLE -> return null
                     status == HttpURLConnection.HTTP_FORBIDDEN ||
                         status == HttpURLConnection.HTTP_NOT_FOUND ||
-                        status == HttpURLConnection.HTTP_GONE -> throw StreamReadException(MusicError.STREAM_REFUSED)
-                    else -> throw StreamReadException(MusicError.SOURCE_FAILURE)
+                        status == HttpURLConnection.HTTP_GONE ->
+                        throw StreamReadException(MusicError.STREAM_REFUSED, status)
+                    else -> throw StreamReadException(MusicError.SOURCE_FAILURE, status)
                 }
             val response = RangeResponse(opened.inputStream, total, opened::disconnect)
             keep = true

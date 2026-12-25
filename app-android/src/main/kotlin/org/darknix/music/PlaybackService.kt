@@ -2,10 +2,12 @@ package org.darknix.music
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.wifi.WifiManager
 import android.os.Binder
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.darknix.music.domaine.Diagnostics
 import org.darknix.music.lecteur.Media3AudioEngine
 import org.darknix.music.lecteur.PlaybackController
 import org.darknix.music.lecteur.PlaybackStatus
@@ -31,7 +34,17 @@ import kotlin.time.Duration.Companion.minutes
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val source by lazy { YouTubeMusicSource() }
+
+    /** Journal « DarknixDiag », dans les seules versions de débogage. */
+    private val diagnostics by lazy {
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            Diagnostics { Log.d(DIAGNOSTIC_TAG, it) }
+        } else {
+            Diagnostics.NONE
+        }
+    }
+
+    private val source by lazy { YouTubeMusicSource(diagnostics = diagnostics) }
     private lateinit var engine: Media3AudioEngine
     private lateinit var controller: PlaybackController
     private lateinit var session: MediaSession
@@ -47,8 +60,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        engine = Media3AudioEngine(this, scope)
-        controller = QueuePlaybackController(engine, source, scope)
+        engine = Media3AudioEngine(this, scope, diagnostics)
+        controller = QueuePlaybackController(engine, source, scope, diagnostics)
         val sessionPlayer = QueuePlayer(engine.player, controller)
         val openApp =
             PendingIntent.getActivity(
@@ -124,6 +137,7 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         const val ACTION_LOCAL = "org.darknix.music.LOCAL_PLAYBACK"
+        private const val DIAGNOSTIC_TAG = "DarknixDiag"
         private const val LOCK_TAG = "darknix:loading"
         private val LOCK_TIMEOUT = 2.minutes
     }
