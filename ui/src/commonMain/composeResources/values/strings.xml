@@ -2,4 +2,22 @@
 <resources>
     <string name="app_name">Darknix Music</string>
     <string name="tagline">Free music player</string>
+    <string name="play_all">Play all</string>
+    <string name="previous">Previous</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="next">Next</string>
+    <string name="seek_forward">Forward 30 s</string>
+    <string name="status_idle">Stopped</string>
+    <string name="status_loading">Loading…</string>
+    <string name="status_playing">Playing</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_ended">Finished</string>
+    <string name="status_failed">Failed</string>
+    <string name="error_no_network">No network.</string>
+    <string name="error_stream_refused">This track is not available.</string>
+    <string name="error_source_failure">The source gave an unexpected answer.</string>
+    <string name="error_too_many_failures">Too many failures in a row. Check for an update.</string>
+    <string name="error_not_implemented">Not available yet.</string>
+    <string name="error_player_unavailable">Audio player not found: install VLC (64-bit).</string>
 </resources>

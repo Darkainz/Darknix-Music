@@ -60,9 +60,17 @@ data class StreamInfo(
     val url: String,
     val mimeType: String,
     val headers: Map<String, String> = emptyMap(),
+    /** Taille totale en octets, si la source la connaît. */
+    val contentLength: Long? = null,
+    /** Taille maximale d'une requête « Range » : le flux se lit par plages bornées. */
+    val chunkSizeBytes: Long = DEFAULT_CHUNK_SIZE_BYTES,
 ) {
     // L'URL signée contient l'adresse IP : elle ne doit pas finir dans un journal.
-    override fun toString(): String = "StreamInfo(mimeType=$mimeType)"
+    override fun toString(): String = "StreamInfo(mimeType=$mimeType, contentLength=$contentLength)"
+
+    companion object {
+        const val DEFAULT_CHUNK_SIZE_BYTES = 512L * 1024
+    }
 }
 
 /** Paroles synchronisées. */

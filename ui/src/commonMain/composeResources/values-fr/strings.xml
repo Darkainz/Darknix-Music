@@ -2,4 +2,22 @@
 <resources>
     <string name="app_name">Darknix Music</string>
     <string name="tagline">Lecteur de musique libre</string>
+    <string name="play_all">Tout lire</string>
+    <string name="previous">Précédent</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Reprendre</string>
+    <string name="next">Suivant</string>
+    <string name="seek_forward">Avancer de 30 s</string>
+    <string name="status_idle">À l’arrêt</string>
+    <string name="status_loading">Chargement…</string>
+    <string name="status_playing">Lecture</string>
+    <string name="status_paused">En pause</string>
+    <string name="status_ended">Terminé</string>
+    <string name="status_failed">Échec</string>
+    <string name="error_no_network">Pas de réseau.</string>
+    <string name="error_stream_refused">Ce titre n’est pas disponible.</string>
+    <string name="error_source_failure">La source a répondu de façon inattendue.</string>
+    <string name="error_too_many_failures">Trop d’échecs de suite. Vérifiez qu’une mise à jour existe.</string>
+    <string name="error_not_implemented">Fonction pas encore disponible.</string>
+    <string name="error_player_unavailable">Lecteur audio introuvable : installez VLC (64 bits).</string>
 </resources>

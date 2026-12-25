@@ -130,6 +130,13 @@ Ensuite : lecteur et file d'attente → recherche et pages → bibliothèque →
 - Compose Multiplatform 1.12.2 et non 1.13.0, qui exigerait compileSdk 37.1.
 - À l'étape 2, `lecteur` devra devenir multiplateforme pour accueillir Media3 et libVLC.
 
+### Résultat de l'étape 2
+
+- La lecture progressive fonctionne sur l'émulateur Android TV (arrière-plan et touches média compris) et avec libVLC sous Windows (sortie coupée).
+- **Non livré : la continuation par titres proches (section 12).** La requête radio anonyme n'a renvoyé que le titre de départ. À étudier à l'étape 3.
+- Connu : si l'on met en pause pendant l'attente des titres proches puis qu'ils arrivent, la lecture reprend. Inatteignable tant que la continuation n'existe pas.
+- Sous Windows, une lecture réseau bloquée peut retarder le titre suivant jusqu'à 15 s.
+
 ## 10. Vérification
 
 - Tests automatiques : file d'attente, bibliothèque, choix et calage des paroles, `source` avec des réponses enregistrées.
