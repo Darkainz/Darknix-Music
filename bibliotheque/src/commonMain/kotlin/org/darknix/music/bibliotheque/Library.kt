@@ -9,7 +9,7 @@ interface Library {
     val favorites: Flow<List<Track>>
     val playlists: Flow<List<Playlist>>
 
-    /** Titres écoutés, le plus récent en premier. */
+    /** Titres écoutés, le plus récent en premier, 100 au plus. */
     val history: Flow<List<Track>>
 
     fun playlistTracks(playlistId: String): Flow<List<Track>>
@@ -34,4 +34,6 @@ interface Library {
     )
 
     suspend fun addToHistory(track: Track)
+
+    suspend fun clearHistory()
 }

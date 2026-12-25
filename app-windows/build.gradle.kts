@@ -6,7 +6,9 @@ plugins {
 
 dependencies {
     implementation(project(":ui"))
+    implementation(project(":bibliotheque"))
     implementation(project(":lecteur"))
+    implementation(project(":paroles"))
     implementation(project(":source"))
     // Dispatchers.Main sur le bureau.
     implementation(libs.coroutines.swing)

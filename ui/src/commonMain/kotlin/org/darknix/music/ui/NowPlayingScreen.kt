@@ -49,18 +49,23 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import org.darknix.music.domaine.Track
 import org.darknix.music.lecteur.PlaybackController
 import org.darknix.music.lecteur.PlaybackState
 import org.darknix.music.lecteur.PlaybackStatus
 import org.darknix.music.ui.resources.Res
+import org.darknix.music.ui.resources.add_to_favorites
+import org.darknix.music.ui.resources.add_to_playlist
 import org.darknix.music.ui.resources.back_10
 import org.darknix.music.ui.resources.forward_10
+import org.darknix.music.ui.resources.lyrics
 import org.darknix.music.ui.resources.next
 import org.darknix.music.ui.resources.nothing_playing
 import org.darknix.music.ui.resources.now_playing
 import org.darknix.music.ui.resources.pause
 import org.darknix.music.ui.resources.previous
 import org.darknix.music.ui.resources.queue
+import org.darknix.music.ui.resources.remove_from_favorites
 import org.darknix.music.ui.resources.resume
 import org.darknix.music.ui.resources.seek_bar
 import org.jetbrains.compose.resources.stringResource
@@ -68,6 +73,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val SEEK_STEP = 10.seconds
+private val LYRICS_HEIGHT = 320.dp
 
 /** En large : lecteur à gauche, file à droite. Sinon, tout défile dans une seule colonne. */
 @Composable
@@ -77,6 +83,7 @@ internal fun NowPlayingScreen(
     wide: Boolean,
 ) {
     val playback by controller.state.collectAsState()
+    if (state.showLyrics) FollowLyrics(state, playback)
     Column(Modifier.fillMaxSize()) {
         Header(state, stringResource(Res.string.now_playing))
         if (playback.queue.current == null) {
@@ -87,10 +94,16 @@ internal fun NowPlayingScreen(
                     Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Player(playback, controller, artworkWidth = 150)
+                    Player(state, playback, controller, artworkWidth = 150)
                 }
-                LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = rememberLazyListState()) {
-                    queue(playback, controller)
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    PanelTabs(state)
+                    val panel = Modifier.weight(1f).fillMaxWidth()
+                    if (state.showLyrics) {
+                        LyricsPanel(state, playback, panel)
+                    } else {
+                        LazyColumn(panel, state = rememberLazyListState()) { queue(playback, controller) }
+                    }
                 }
             }
         } else {
@@ -99,8 +112,16 @@ internal fun NowPlayingScreen(
                 state = rememberLazyListState(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                item(key = "player") { Player(playback, controller, artworkWidth = 280) }
-                queue(playback, controller)
+                // Avec les paroles, une pochette plus petite leur laisse de la place.
+                item(key = "player") {
+                    Player(state, playback, controller, artworkWidth = if (state.showLyrics) 150 else 280)
+                }
+                item(key = "tabs") { PanelTabs(state) }
+                if (state.showLyrics) {
+                    item(key = "lyrics") { LyricsPanel(state, playback, Modifier.fillMaxWidth().height(LYRICS_HEIGHT)) }
+                } else {
+                    queue(playback, controller)
+                }
             }
         }
     }
@@ -110,9 +131,6 @@ private fun LazyListScope.queue(
     playback: PlaybackState,
     controller: PlaybackController,
 ) {
-    item(key = "queueTitle") {
-        Label(stringResource(Res.string.queue), Modifier.fillMaxWidth().padding(8.dp), Type.heading)
-    }
     itemsIndexed(playback.queue.tracks, key = { index, track -> "$index:${track.id}" }) { index, track ->
         ListRow(
             title = track.title,
@@ -126,9 +144,34 @@ private fun LazyListScope.queue(
     }
 }
 
+/** Le choix entre la file d'attente et les paroles. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PanelTabs(state: AppState) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Button(
+            stringResource(Res.string.queue),
+            { state.showLyrics = false },
+            Modifier.rememberedFocus("tabQueue"),
+            selected = !state.showLyrics,
+        )
+        Button(
+            stringResource(Res.string.lyrics),
+            { state.showLyrics = true },
+            Modifier.rememberedFocus(LYRICS_TAB_KEY),
+            selected = state.showLyrics,
+        )
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Player(
+    state: AppState,
     playback: PlaybackState,
     controller: PlaybackController,
     artworkWidth: Int,
@@ -175,6 +218,34 @@ private fun Player(
                 Modifier.rememberedFocus("forward10"),
             )
         }
+        LibraryButtons(state, track)
+    }
+}
+
+/** Favori et ajout à une playlist ; rien tant que la bibliothèque ne peut pas servir. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LibraryButtons(
+    state: AppState,
+    track: Track,
+) {
+    val favorites by remember(state) { state.favoriteIds() }.collectAsState(null)
+    val known = favorites ?: return
+    val favorite = track.id in known
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Button(
+            stringResource(if (favorite) Res.string.remove_from_favorites else Res.string.add_to_favorites),
+            { state.setFavorite(track, !favorite) },
+            Modifier.rememberedFocus("favorite"),
+        )
+        Button(
+            stringResource(Res.string.add_to_playlist),
+            { state.openPlaylists(adding = track) },
+            Modifier.rememberedFocus("addToPlaylist"),
+        )
     }
 }
 

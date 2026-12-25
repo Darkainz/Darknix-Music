@@ -14,12 +14,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import org.darknix.music.bibliotheque.openLibrary
+import org.darknix.music.bibliotheque.openingLibrary
 import org.darknix.music.domaine.Diagnostics
 import org.darknix.music.lecteur.QueuePlaybackController
 import org.darknix.music.lecteur.VlcAudioEngine
+import org.darknix.music.paroles.LrclibLyricsProvider
 import org.darknix.music.source.YouTubeMusicSource
 import org.darknix.music.ui.App
 import org.darknix.music.ui.AppState
+import org.darknix.music.ui.recordHistory
+import java.io.File
 
 fun main() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -33,13 +39,17 @@ fun main() {
     val source = YouTubeMusicSource(diagnostics = diagnostics)
     val engine = VlcAudioEngine(diagnostics = diagnostics)
     val controller = QueuePlaybackController(engine, source, scope, diagnostics)
-    val appState = AppState(source, scope)
+    val library = scope.openingLibrary { openLibrary(libraryFile()) }
+    scope.launch { recordHistory(controller.state, library) }
+    val lyrics = LrclibLyricsProvider()
+    val appState = AppState(source, scope, library, lyrics)
     application {
         Window(
             onCloseRequest = {
                 scope.cancel()
                 engine.close()
                 source.close()
+                lyrics.close()
                 exitApplication()
             },
             title = "Darknix Music",
@@ -53,4 +63,10 @@ fun main() {
             App(appState, controller)
         }
     }
+}
+
+/** Dans le dossier des données de l'utilisateur, à part de l'installation. */
+private fun libraryFile(): File {
+    val base = System.getenv("APPDATA")?.takeIf { it.isNotBlank() } ?: System.getProperty("user.home")
+    return File(File(base, "Darknix Music"), "library.db")
 }

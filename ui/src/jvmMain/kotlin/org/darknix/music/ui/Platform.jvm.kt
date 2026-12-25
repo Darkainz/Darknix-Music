@@ -7,3 +7,7 @@ internal actual val keyboardOpensOnFocus: Boolean = true
 
 @Composable
 internal actual fun isTelevision(): Boolean = false
+
+// Une télé ne tourne pas sous Windows.
+@Composable
+internal actual fun KeepScreenOn() = Unit

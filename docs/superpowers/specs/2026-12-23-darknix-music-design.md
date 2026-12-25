@@ -155,6 +155,13 @@ YouTube Music répond « indisponible dans votre région » sur la connexion de 
 - **Limite :** les titres des chaînes « Artiste - Topic » (catalogue YouTube Music) sont refusés ici, donc « Tout lire » échoue sur les playlists qui en sont faites. La cause régionale est probable, non prouvée. Piste : les remplacer par une vidéo ordinaire équivalente.
 - YouTube Music en source principale : approuvé, à faire ensuite ; utile seulement là où il est disponible.
 
+### Résultat de l'étape 4 (25 décembre 2026)
+
+- Livré : favoris, récents (100, effaçables), playlists locales, paroles synchronisées de LRCLIB à la place de la file.
+- Écarts avec la conception : « Pas de paroles » est écrit au lieu de masquer la zone ; les paroles YouTube, le renommage et l'ordre des playlists sont reportés ; la sauvegarde Android est gardée (dite dans le README).
+- Essayé sur l'émulateur Android TV à la télécommande (paroles suivies avec sauts avant et arrière, panne réseau puis « Réessayer ») et avec sa fenêtre réduite à la taille d'un téléphone.
+- Non essayé : paroles et bibliothèque à l'usage sous Windows, appareils réels, paquet Windows (il demandera sans doute le module `java.sql`).
+
 ## 10. Vérification
 
 - Tests automatiques : file d'attente, bibliothèque, choix et calage des paroles, `source` avec des réponses enregistrées.
