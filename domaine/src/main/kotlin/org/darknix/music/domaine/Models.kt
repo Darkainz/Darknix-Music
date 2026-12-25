@@ -59,6 +59,8 @@ data class SearchResults(
     val continuation: String? = null,
     /** Panne de la recherche des artistes et des playlists : leurs listes vides ne veulent rien dire. */
     val catalogError: MusicError? = null,
+    /** Panne de la recherche des albums, faite à part. */
+    val albumsError: MusicError? = null,
 )
 
 data class StreamInfo(

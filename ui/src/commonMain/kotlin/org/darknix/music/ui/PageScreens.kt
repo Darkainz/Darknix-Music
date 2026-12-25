@@ -8,8 +8,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.darknix.music.domaine.Track
 import org.darknix.music.lecteur.PlaybackController
 import org.darknix.music.ui.resources.Res
+import org.darknix.music.ui.resources.empty_album
 import org.darknix.music.ui.resources.empty_artist
 import org.darknix.music.ui.resources.empty_playlist
 import org.darknix.music.ui.resources.play_all
@@ -24,33 +26,57 @@ internal fun PlaylistScreen(
     Column(Modifier.fillMaxSize()) {
         Header(state, screen.playlist.title)
         LoadContent(screen.page.state, stringResource(Res.string.empty_playlist), screen.page::retry) { page ->
-            val play = { index: Int ->
-                controller.playAll(page.tracks, index)
-                state.openNowPlaying()
-            }
-            Button(
-                stringResource(Res.string.play_all),
-                { play(0) },
-                Modifier.padding(bottom = 8.dp).rememberedFocus("playAll", isDefault = true),
-            )
-            LazyColumn(Modifier.fillMaxSize(), state = state.current.list) {
-                // Une playlist peut répéter un titre : la position fait partie de la clé.
-                itemsIndexed(page.tracks, key = { index, track -> "$index:${track.id}" }) { index, track ->
-                    ListRow(
-                        title = track.title,
-                        detail = track.artistNames(),
-                        artworkUrl = track.artworkUrl,
-                        trailing = track.duration?.format().orEmpty(),
-                        onClick = { play(index) },
-                        modifier = Modifier.rememberedFocus("track:$index"),
-                    )
-                }
-            }
+            Tracks(state, page.tracks, controller)
         }
     }
 }
 
-/** Les playlists de l'artiste : les albums et les titres ne sont pas de cette étape. */
+@Composable
+internal fun AlbumScreen(
+    state: AppState,
+    screen: Screen.AlbumDetail,
+    controller: PlaybackController,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Header(state, screen.album.title)
+        LoadContent(screen.page.state, stringResource(Res.string.empty_album), screen.page::retry) { page ->
+            Tracks(state, page.tracks, controller)
+        }
+    }
+}
+
+/** « Tout lire », puis les titres : un choix lit la liste à partir de lui. */
+@Composable
+private fun Tracks(
+    state: AppState,
+    tracks: List<Track>,
+    controller: PlaybackController,
+) {
+    val play = { index: Int ->
+        controller.playAll(tracks, index)
+        state.openNowPlaying()
+    }
+    Button(
+        stringResource(Res.string.play_all),
+        { play(0) },
+        Modifier.padding(bottom = 8.dp).rememberedFocus("playAll", isDefault = true),
+    )
+    LazyColumn(Modifier.fillMaxSize(), state = state.current.list) {
+        // Une liste peut répéter un titre : la position fait partie de la clé.
+        itemsIndexed(tracks, key = { index, track -> "$index:${track.id}" }) { index, track ->
+            ListRow(
+                title = track.title,
+                detail = track.artistNames(),
+                artworkUrl = track.artworkUrl,
+                trailing = track.duration?.format().orEmpty(),
+                onClick = { play(index) },
+                modifier = Modifier.rememberedFocus("track:$index"),
+            )
+        }
+    }
+}
+
+/** Les playlists de l'artiste : ses albums et ses titres ne sont pas repris sur sa page. */
 @Composable
 internal fun ArtistScreen(
     state: AppState,

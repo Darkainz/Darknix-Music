@@ -11,6 +11,7 @@ import org.darknix.music.ui.resources.error_player_unavailable
 import org.darknix.music.ui.resources.error_source_failure
 import org.darknix.music.ui.resources.error_stream_refused
 import org.darknix.music.ui.resources.error_too_many_failures
+import org.darknix.music.ui.resources.error_too_many_unavailable
 import org.darknix.music.ui.resources.status_ended
 import org.darknix.music.ui.resources.status_failed
 import org.darknix.music.ui.resources.status_idle
@@ -47,6 +48,7 @@ internal fun MusicError.label() =
         MusicError.STREAM_REFUSED -> Res.string.error_stream_refused
         MusicError.SOURCE_FAILURE -> Res.string.error_source_failure
         MusicError.TOO_MANY_FAILURES -> Res.string.error_too_many_failures
+        MusicError.TOO_MANY_UNAVAILABLE -> Res.string.error_too_many_unavailable
         MusicError.NOT_IMPLEMENTED -> Res.string.error_not_implemented
         MusicError.PLAYER_UNAVAILABLE -> Res.string.error_player_unavailable
     }

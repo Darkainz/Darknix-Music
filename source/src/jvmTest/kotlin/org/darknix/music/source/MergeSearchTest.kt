@@ -12,9 +12,26 @@ import kotlin.test.assertNull
 class MergeSearchTest {
     private val tracks = listOf(Track("1", "titre", emptyList()))
 
+    private fun songs(continuation: String?) = SearchResults(tracks = tracks, continuation = continuation)
+
+    @Test
+    fun anAlbumFailureDoesNotHideTheRest() {
+        val artists = listOf(Artist("a", "nom"))
+        val results =
+            mergeSearch(
+                songs(null),
+                Outcome.Success(SearchResults(artists = artists)),
+                Outcome.Failure(MusicError.SOURCE_FAILURE),
+            )
+
+        assertEquals(artists, results.artists)
+        assertEquals(MusicError.SOURCE_FAILURE, results.albumsError)
+        assertNull(results.catalogError)
+    }
+
     @Test
     fun aMusicFailureKeepsTheTracksAndIsReported() {
-        val results = mergeSearch(tracks, "suite", Outcome.Failure(MusicError.NO_NETWORK))
+        val results = mergeSearch(songs("suite"), Outcome.Failure(MusicError.NO_NETWORK), Outcome.Success(emptyList()))
 
         assertEquals(tracks, results.tracks)
         assertEquals("suite", results.continuation)
@@ -24,7 +41,8 @@ class MergeSearchTest {
     @Test
     fun aMusicSuccessHasNoError() {
         val artists = listOf(Artist("a", "nom"))
-        val results = mergeSearch(tracks, null, Outcome.Success(SearchResults(artists = artists)))
+        val results =
+            mergeSearch(songs(null), Outcome.Success(SearchResults(artists = artists)), Outcome.Success(emptyList()))
 
         assertEquals(artists, results.artists)
         assertEquals(tracks, results.tracks)

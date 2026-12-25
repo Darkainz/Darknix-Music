@@ -24,7 +24,8 @@ interface MusicSource {
 
     suspend fun playlist(id: String): Outcome<PlaylistPage>
 
-    suspend fun stream(trackId: String): Outcome<StreamInfo>
+    /** Le flux de ce titre ; si la source le refuse, celui d'une vidéo équivalente quand il y en a une sûre. */
+    suspend fun stream(track: Track): Outcome<StreamInfo>
 
     /** Titres proches, pour continuer quand la file d'attente est finie. */
     suspend fun related(trackId: String): Outcome<List<Track>>

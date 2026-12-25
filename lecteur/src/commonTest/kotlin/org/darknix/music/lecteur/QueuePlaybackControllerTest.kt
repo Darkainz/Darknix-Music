@@ -114,7 +114,7 @@ class QueuePlaybackControllerTest {
 
             assertEquals(listOf("a", "b", "c"), source.requests)
             assertEquals(PlaybackStatus.FAILED, player.state.value.status)
-            assertEquals(MusicError.TOO_MANY_FAILURES, player.state.value.error)
+            assertEquals(MusicError.TOO_MANY_UNAVAILABLE, player.state.value.error)
 
             player.resume()
             settle()

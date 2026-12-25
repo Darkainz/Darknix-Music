@@ -17,6 +17,8 @@ internal class FakeSource : MusicSource {
     var onMore: suspend (String) -> Outcome<SearchResults> = { Outcome.Success(SearchResults()) }
     var onPlaylist: suspend (String) -> Outcome<PlaylistPage> = { Outcome.Failure(MusicError.SOURCE_FAILURE) }
 
+    var onAlbum: suspend (String) -> Outcome<AlbumPage> = { Outcome.Failure(MusicError.SOURCE_FAILURE) }
+
     override suspend fun search(query: String) = onSearch(query)
 
     override suspend fun searchMore(continuation: String) = onMore(continuation)
@@ -25,11 +27,11 @@ internal class FakeSource : MusicSource {
 
     override suspend fun artwork(url: String): Outcome<ByteArray> = Outcome.Failure(MusicError.NO_NETWORK)
 
-    override suspend fun album(id: String): Outcome<AlbumPage> = Outcome.Failure(MusicError.NOT_IMPLEMENTED)
+    override suspend fun album(id: String): Outcome<AlbumPage> = onAlbum(id)
 
     override suspend fun artist(id: String): Outcome<ArtistPage> = Outcome.Failure(MusicError.SOURCE_FAILURE)
 
-    override suspend fun stream(trackId: String): Outcome<StreamInfo> = Outcome.Failure(MusicError.STREAM_REFUSED)
+    override suspend fun stream(track: Track): Outcome<StreamInfo> = Outcome.Failure(MusicError.STREAM_REFUSED)
 
     override suspend fun related(trackId: String): Outcome<List<Track>> = Outcome.Success(emptyList())
 }

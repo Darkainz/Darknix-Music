@@ -65,6 +65,9 @@ class QueuePlaybackController(
     private var retries = 0
     private var failedTracks = 0
 
+    /** Parmi eux, ceux que la source a refusés. */
+    private var refusedTracks = 0
+
     /** Obtention du flux, ou attente de la suite de la file. */
     private var loadJob: Job? = null
     private var nextJob: Job? = null
@@ -190,6 +193,7 @@ class QueuePlaybackController(
     private fun resetFailures() {
         retries = 0
         failedTracks = 0
+        refusedTracks = 0
         failurePosition = Duration.ZERO
         mutableState.update { it.copy(error = null) }
     }
@@ -229,7 +233,7 @@ class QueuePlaybackController(
         loadJob =
             scope.launch {
                 delay(after)
-                val result = safely { source.stream(track.id) }
+                val result = safely { source.stream(track) }
                 when (result) {
                     is Outcome.Success -> load(track, result.value)
                     is Outcome.Failure -> onFailure(result.error, retryable = result.error.isTransient())
@@ -259,6 +263,7 @@ class QueuePlaybackController(
             PlaybackStatus.PLAYING -> {
                 playWhenReady = true
                 failedTracks = 0
+                refusedTracks = 0
                 // Une longue lecture réussie redonne droit aux réessais (URL expirée, coupure).
                 if (engineState.position > failurePosition + PROGRESS_RESTORING_RETRIES) retries = 0
             }
@@ -270,6 +275,7 @@ class QueuePlaybackController(
             PlaybackStatus.ENDED -> {
                 loadedTrackId = null
                 failedTracks = 0
+                refusedTracks = 0
                 advance(PlaybackStatus.ENDED)
                 return
             }
@@ -304,9 +310,18 @@ class QueuePlaybackController(
         // Ces pannes ne tiennent pas au titre : passer au suivant ne servirait à rien.
         val blocking = error == MusicError.NO_NETWORK || error == MusicError.PLAYER_UNAVAILABLE
         if (!blocking) failedTracks++
+        if (error == MusicError.STREAM_REFUSED) refusedTracks++
         when {
             blocking -> fail(error)
-            failedTracks >= MAX_FAILED_TRACKS -> fail(MusicError.TOO_MANY_FAILURES)
+            failedTracks >= MAX_FAILED_TRACKS -> {
+                fail(
+                    if (refusedTracks >= failedTracks) {
+                        MusicError.TOO_MANY_UNAVAILABLE
+                    } else {
+                        MusicError.TOO_MANY_FAILURES
+                    },
+                )
+            }
             else -> {
                 mutableState.update {
                     it.copy(status = if (playWhenReady) PlaybackStatus.LOADING else it.status, error = error)

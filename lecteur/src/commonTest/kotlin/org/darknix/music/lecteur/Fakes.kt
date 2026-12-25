@@ -80,7 +80,8 @@ class FakeSource : MusicSource {
         failures[id] = ArrayDeque(List(times) { error })
     }
 
-    override suspend fun stream(trackId: String): Outcome<StreamInfo> {
+    override suspend fun stream(track: Track): Outcome<StreamInfo> {
+        val trackId = track.id
         requests += trackId
         delay(latency)
         completed += trackId
