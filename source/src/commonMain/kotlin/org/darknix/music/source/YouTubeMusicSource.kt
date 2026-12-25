@@ -1,6 +1,7 @@
 package org.darknix.music.source
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.InnerTubeLogger
 import com.metrolist.innertubex.cipher.PlayerConfigRepository
 import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
 import com.metrolist.innertubex.cipher.YouTubeCipherService
@@ -42,16 +43,23 @@ import kotlinx.io.readByteArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import okhttp3.ConnectionPool
+import okhttp3.Interceptor
 import org.darknix.music.domaine.AlbumPage
 import org.darknix.music.domaine.ArtistPage
+import org.darknix.music.domaine.DiagnosticStep
+import org.darknix.music.domaine.Diagnostics
 import org.darknix.music.domaine.MusicError
 import org.darknix.music.domaine.Outcome
 import org.darknix.music.domaine.PlaylistPage
 import org.darknix.music.domaine.SearchResults
 import org.darknix.music.domaine.StreamInfo
 import org.darknix.music.domaine.Track
+import org.darknix.music.domaine.diagnosticType
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 enum class StreamQuality {
     HIGH,
@@ -64,26 +72,50 @@ enum class StreamQuality {
  * artistes et playlists n'existent que sur YouTube Music. Seuls les flux directs sont demandés (ni HLS ni SABR).
  * Les exceptions de la bibliothèque ne sortent pas d'ici : leurs messages peuvent contenir l'URL signée.
  */
-class YouTubeMusicSource(
-    private val quality: StreamQuality = StreamQuality.HIGH,
+class YouTubeMusicSource internal constructor(
+    private val quality: StreamQuality,
+    private val diagnostics: Diagnostics,
+    /** Réservé aux tests : répond à la place du réseau. */
+    interceptor: Interceptor?,
 ) : MusicSource,
     AutoCloseable {
-    private val httpClient = HttpClient(OkHttp)
-    private val innerTube = InnerTube(httpClient = httpClient)
+    constructor(
+        quality: StreamQuality = StreamQuality.HIGH,
+        diagnostics: Diagnostics = Diagnostics.NONE,
+    ) : this(quality, diagnostics, null)
+
+    private val httpClient = httpClient(interceptor)
+
+    /** L'extraction des flux a son propre client, sans reprise des connexions inactives. */
+    private val extractionClient = extractionHttpClient(interceptor)
+    private val libraryDiagnostics = LibraryDiagnostics(diagnostics)
+    private val libraryLogger = if (diagnostics.isEnabled) libraryDiagnostics else InnerTubeLogger.NONE
+    private val innerTube = InnerTube(httpClient = httpClient, logger = libraryLogger)
+    private val extractionTube =
+        InnerTube(httpClient = extractionClient, logger = libraryLogger).also { it.locale = innerTube.locale }
     private val extractor: InnerTubeExtractor
 
     init {
         val configStore =
             RemotePlayerConfigStore(
-                httpClient = httpClient,
+                httpClient = extractionClient,
                 repository = PlayerConfigRepository.disabled(),
+                logger = libraryLogger,
             )
-        val cipher = YouTubeCipherService(httpClient, configStore)
+        val cipher = YouTubeCipherService(extractionClient, configStore, logger = libraryLogger)
         extractor =
             InnerTubeExtractor(
-                configParser = YtConfigParserImpl(httpClient, innerTube, configStore, cipherService = cipher),
+                configParser =
+                    YtConfigParserImpl(
+                        extractionClient,
+                        extractionTube,
+                        configStore,
+                        cipherService = cipher,
+                        logger = libraryLogger,
+                    ),
                 cipherService = cipher,
-                innerTube = innerTube,
+                innerTube = extractionTube,
+                logger = libraryLogger,
             )
     }
 
@@ -93,18 +125,49 @@ class YouTubeMusicSource(
                 track,
                 extract = { id -> guarded { extract(id) } },
                 search = { query ->
-                    guarded { Outcome.Success(WebParser.search(webSearch(query = query)).tracks) }
+                    guarded {
+                        try {
+                            Outcome.Success(WebParser.search(webSearch(query = query)).tracks)
+                        } catch (e: Exception) {
+                            // Ni la recherche ni le message ne sont journalisés.
+                            diagnostics.log(DiagnosticStep.SEARCH, track.id, reason = e.diagnosticType())
+                            throw e
+                        }
+                    }
                 },
+                diagnostics = diagnostics,
             )
         }
 
     private suspend fun extract(videoId: String): Outcome<StreamInfo> {
+        val start = TimeSource.Monotonic.markNow()
+        diagnostics.log(DiagnosticStep.EXTRACTION, videoId, reason = "start")
         val stream =
-            extractor.extract(
-                videoId = videoId,
-                hints = ContentHints(wantVideo = false).withStreamCapabilities(allowHls = false, allowSabr = false),
-                audioQuality = quality.toLibrary(),
-            )
+            try {
+                libraryDiagnostics.tracking(videoId) {
+                    extractor.extract(
+                        videoId = videoId,
+                        hints =
+                            ContentHints(wantVideo = false, playbackClientOverrideId = STREAM_CLIENT)
+                                .withStreamCapabilities(allowHls = false, allowSabr = false),
+                        audioQuality = quality.toLibrary(),
+                    )
+                }
+            } catch (e: CancellationException) {
+                diagnostics.log(DiagnosticStep.EXTRACTION, videoId, reason = "cancelled", elapsed = start.elapsedNow())
+                throw e
+            } catch (e: Exception) {
+                diagnostics.logExtractionFailure(videoId, e, start.elapsedNow())
+                throw e
+            }
+        diagnostics.logAttempts(videoId, stream?.streamDiagnostics)
+        diagnostics.log(
+            DiagnosticStep.EXTRACTION,
+            videoId,
+            reason = if (stream == null) "no_stream" else "success",
+            client = stream?.clientName,
+            elapsed = start.elapsedNow(),
+        )
         return if (stream == null) {
             Outcome.Failure(MusicError.STREAM_REFUSED)
         } else {
@@ -238,12 +301,36 @@ class YouTubeMusicSource(
     }
 
     override fun close() {
+        extractionTube.close()
+        extractionClient.close()
         innerTube.close()
         httpClient.close()
     }
 }
 
 private const val MAX_ARTWORK_BYTES = 4 * 1024 * 1024
+
+/**
+ * Le seul client interrogé pour un flux : une demande, sans l'échelle de repli automatique de la
+ * bibliothèque, lente et sans succès sur une vidéo refusée.
+ */
+private const val STREAM_CLIENT = "VISIONOS_0_1"
+
+private fun httpClient(interceptor: Interceptor?): HttpClient =
+    HttpClient(OkHttp) {
+        engine { config { interceptor?.let { addInterceptor(it) } } }
+    }
+
+/** Aucune connexion inactive n'est gardée. La langue et la région ne dépendent pas de ce client. */
+internal fun extractionHttpClient(interceptor: Interceptor? = null): HttpClient =
+    HttpClient(OkHttp) {
+        engine {
+            config {
+                connectionPool(ConnectionPool(0, 1, TimeUnit.NANOSECONDS))
+                interceptor?.let { addInterceptor(it) }
+            }
+        }
+    }
 
 /** Attente de YouTube Music avant de prendre la réponse, déjà en route, du YouTube classique. */
 private val PRIMARY_PATIENCE = 2500.milliseconds
@@ -264,13 +351,10 @@ internal inline fun <T> guarded(call: () -> Outcome<T>): Outcome<T> =
         Outcome.Failure(e.toMusicError())
     }
 
-/**
- * Vrai si le client qui sert les flux (« VISIONOS ») n'a pas eu de réponse : le verdict rendu vient alors
- * des autres clients, inutilisables sans PoToken, et ne dit rien du titre.
- */
+/** Vrai si le client qui sert les flux n'a pas eu de réponse : le verdict rendu ne dit alors rien du titre. */
 private fun StreamResolveException.unanswered() =
     diagnostics?.attempts.orEmpty().any {
-        it.clientName == YouTubeClient.VISIONOS.clientName && it.outcome.startsWith("request:")
+        it.clientName == YouTubeClient.VISIONOS_0_1.clientName && it.outcome.startsWith("request:")
     }
 
 internal fun Throwable.toMusicError(): MusicError =

@@ -1,6 +1,8 @@
 package org.darknix.music.ui
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,7 +78,10 @@ class AppState(
     private var nextId = 0
     private val stack = mutableStateListOf(entry(Screen.Home, childScope()))
     internal val artworks = ArtworkCache(source)
-    internal var queryText by mutableStateOf("")
+    internal val query = TextFieldState()
+    internal var queryText: String
+        get() = query.text.toString()
+        set(value) = query.setTextAndPlaceCursorAtEnd(value)
 
     internal val current: NavEntry get() = stack.last()
 

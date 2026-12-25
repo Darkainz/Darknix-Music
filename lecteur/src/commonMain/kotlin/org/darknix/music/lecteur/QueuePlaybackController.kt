@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.darknix.music.domaine.DiagnosticStep
+import org.darknix.music.domaine.Diagnostics
 import org.darknix.music.domaine.MusicError
 import org.darknix.music.domaine.Outcome
 import org.darknix.music.domaine.PlayQueue
@@ -24,6 +26,7 @@ import org.darknix.music.source.MusicSource
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * Contrôleur commun aux plateformes.
@@ -39,6 +42,7 @@ class QueuePlaybackController(
     private val engine: AudioEngine,
     private val source: MusicSource,
     parentScope: CoroutineScope,
+    private val diagnostics: Diagnostics = Diagnostics.NONE,
 ) : PlaybackController {
     private val scope: CoroutineScope
 
@@ -63,6 +67,11 @@ class QueuePlaybackController(
     private var lastPosition = Duration.ZERO
     private var failurePosition = Duration.ZERO
     private var retries = 0
+
+    /** Demande de flux en cours, puis chargement par le moteur : pour les durées du journal. */
+    private var requestedAt = TimeSource.Monotonic.markNow()
+    private var loadedAt = requestedAt
+    private var playingLogged = false
     private var failedTracks = 0
 
     /** Parmi eux, ceux que la source a refusés. */
@@ -233,7 +242,15 @@ class QueuePlaybackController(
         loadJob =
             scope.launch {
                 delay(after)
+                requestedAt = TimeSource.Monotonic.markNow()
+                diagnostics.log(DiagnosticStep.REQUEST, track.id, reason = "start")
                 val result = safely { source.stream(track) }
+                diagnostics.log(
+                    DiagnosticStep.RESULT,
+                    track.id,
+                    reason = if (result is Outcome.Failure) result.error.name else "success",
+                    elapsed = requestedAt.elapsedNow(),
+                )
                 when (result) {
                     is Outcome.Success -> load(track, result.value)
                     is Outcome.Failure -> onFailure(result.error, retryable = result.error.isTransient())
@@ -247,6 +264,8 @@ class QueuePlaybackController(
         stream: StreamInfo,
     ) {
         loadedTrackId = track.id
+        loadedAt = TimeSource.Monotonic.markNow()
+        playingLogged = false
         engine.load(track, stream)
         pendingSeek?.let(engine::seekTo)
         pendingSeek = null
@@ -261,6 +280,15 @@ class QueuePlaybackController(
             PlaybackStatus.IDLE -> return
             PlaybackStatus.LOADING -> Unit
             PlaybackStatus.PLAYING -> {
+                if (!playingLogged) {
+                    playingLogged = true
+                    diagnostics.log(
+                        DiagnosticStep.ENGINE,
+                        loadedTrackId,
+                        reason = "playing",
+                        elapsed = loadedAt.elapsedNow(),
+                    )
+                }
                 playWhenReady = true
                 failedTracks = 0
                 refusedTracks = 0
@@ -282,6 +310,13 @@ class QueuePlaybackController(
             PlaybackStatus.FAILED -> {
                 // Même un refus peut venir d'une URL périmée : on redemande un flux.
                 val error = engineState.error ?: MusicError.SOURCE_FAILURE
+                diagnostics.log(
+                    DiagnosticStep.ENGINE,
+                    loadedTrackId,
+                    reason = engineState.errorDetail?.let { "${error.name}+$it" } ?: error.name,
+                    http = engineState.httpStatus,
+                    elapsed = loadedAt.elapsedNow(),
+                )
                 onFailure(error, retryable = error != MusicError.PLAYER_UNAVAILABLE)
                 return
             }
@@ -304,6 +339,12 @@ class QueuePlaybackController(
         failurePosition = lastPosition
         if (retryable && retries < MAX_RETRIES) {
             retries++
+            diagnostics.log(
+                DiagnosticStep.RETRY,
+                queue.current?.id,
+                reason = "${error.name}+attempt+$retries",
+                elapsed = RETRY_DELAY * retries,
+            )
             playCurrent(startAt = lastPosition, after = RETRY_DELAY * retries)
             return
         }
@@ -323,6 +364,7 @@ class QueuePlaybackController(
                 )
             }
             else -> {
+                diagnostics.log(DiagnosticStep.SKIP, queue.current?.id, reason = error.name)
                 mutableState.update {
                     it.copy(status = if (playWhenReady) PlaybackStatus.LOADING else it.status, error = error)
                 }
@@ -333,6 +375,7 @@ class QueuePlaybackController(
     }
 
     private fun fail(error: MusicError) {
+        diagnostics.log(DiagnosticStep.STOP, queue.current?.id, reason = error.name)
         mutableState.update { it.copy(status = PlaybackStatus.FAILED, error = error) }
         engine.stop()
     }

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.darknix.music.domaine.Diagnostics
 import org.darknix.music.domaine.MusicError
 import org.darknix.music.domaine.StreamInfo
 import org.darknix.music.domaine.Track
@@ -45,6 +46,7 @@ fun Track.toMediaMetadata(): MediaMetadata =
 class Media3AudioEngine(
     context: Context,
     scope: CoroutineScope,
+    private val diagnostics: Diagnostics = Diagnostics.NONE,
 ) : AudioEngine {
     /** Pour la session média. Les commandes passent par le contrôleur, pas par ce lecteur. */
     val player: Player
@@ -122,7 +124,7 @@ class Media3AudioEngine(
                 .build()
         val source =
             ProgressiveMediaSource
-                .Factory { ChunkedDataSource(stream::openReader) }
+                .Factory { ChunkedDataSource { stream.openReader(diagnostics, track.id) } }
                 .createMediaSource(item)
         exoPlayer.setMediaSource(source)
         exoPlayer.playWhenReady = true
@@ -175,6 +177,9 @@ class Media3AudioEngine(
                 position = exoPlayer.currentPosition.milliseconds,
                 duration = if (duration == C.TIME_UNSET) knownDuration else duration.milliseconds,
                 error = error?.toMusicError(),
+                // Constante de Media3 (« ERROR_CODE_... »), jamais le message.
+                errorDetail = error?.errorCodeName,
+                httpStatus = error?.readFailure()?.httpStatus,
             )
     }
 
@@ -192,12 +197,13 @@ class Media3AudioEngine(
         }
     }
 
-    private fun PlaybackException.toMusicError(): MusicError =
+    private fun PlaybackException.toMusicError(): MusicError = readFailure()?.error ?: MusicError.SOURCE_FAILURE
+
+    private fun PlaybackException.readFailure(): StreamReadException? =
         generateSequence<Throwable>(this) { it.cause }
             .take(MAX_CAUSES)
             .filterIsInstance<StreamReadException>()
             .firstOrNull()
-            ?.error ?: MusicError.SOURCE_FAILURE
 
     private companion object {
         private val POSITION_PERIOD = 500.milliseconds

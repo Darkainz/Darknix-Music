@@ -14,14 +14,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -76,6 +78,15 @@ internal fun SearchBar(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by remember { mutableStateOf(false) }
+    // Vrai après OK sur la télécommande : le clavier à l'écran est alors demandé.
+    var editing by remember { mutableStateOf(false) }
+    LaunchedEffect(editing) {
+        if (editing) {
+            // La saisie doit d'abord être ouverte, à la recomposition, pour que la demande porte.
+            withFrameNanos { }
+            keyboard?.show()
+        }
+    }
     val submit = {
         keyboard?.hide()
         state.search()
@@ -88,19 +99,24 @@ internal fun SearchBar(
         val shape = RoundedCornerShape(10.dp)
         val hint = stringResource(Res.string.search_hint)
         BasicTextField(
-            value = state.queryText,
-            onValueChange = { state.queryText = it.replace("\n", "") },
-            singleLine = true,
+            state = state.query,
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = Type.body,
             cursorBrush = SolidColor(Palette.accent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { submit() }),
+            keyboardOptions =
+                KeyboardOptions(
+                    imeAction = ImeAction.Search,
+                    showKeyboardOnFocus = editing || keyboardOpensOnFocus,
+                ),
+            onKeyboardAction = { submit() },
             modifier =
                 Modifier
                     .weight(1f)
                     .rememberedFocus("search", isDefaultFocus)
-                    .onFocusChanged { focused = it.isFocused }
-                    .onPreviewKeyEvent { event ->
+                    .onFocusChanged {
+                        focused = it.isFocused
+                        if (!it.isFocused) editing = false
+                    }.onPreviewKeyEvent { event ->
                         val direction =
                             when (event.key) {
                                 Key.DirectionUp -> FocusDirection.Up
@@ -111,6 +127,14 @@ internal fun SearchBar(
                                 else -> null
                             }
                         when {
+                            event.key == Key.DirectionCenter -> {
+                                // Au relâchement : le clavier ne doit pas recevoir la fin de cet appui.
+                                if (event.type == KeyEventType.KeyUp) {
+                                    editing = true
+                                    keyboard?.show()
+                                }
+                                true
+                            }
                             event.key == Key.Enter || event.key == Key.NumPadEnter -> {
                                 if (event.type == KeyEventType.KeyDown) submit()
                                 true
@@ -122,7 +146,7 @@ internal fun SearchBar(
                             else -> false
                         }
                     },
-            decorationBox = { field ->
+            decorator = { field ->
                 Box(
                     Modifier
                         .heightIn(min = 48.dp)

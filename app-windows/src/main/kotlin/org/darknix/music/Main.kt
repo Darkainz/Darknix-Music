@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import org.darknix.music.domaine.Diagnostics
 import org.darknix.music.lecteur.QueuePlaybackController
 import org.darknix.music.lecteur.VlcAudioEngine
 import org.darknix.music.source.YouTubeMusicSource
@@ -22,9 +23,16 @@ import org.darknix.music.ui.AppState
 
 fun main() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    val source = YouTubeMusicSource()
-    val engine = VlcAudioEngine()
-    val controller = QueuePlaybackController(engine, source, scope)
+    // Journal de diagnostic : seulement avec -Ddarknix.diag=true.
+    val diagnostics =
+        if (System.getProperty("darknix.diag").toBoolean()) {
+            Diagnostics { println("DarknixDiag $it") }
+        } else {
+            Diagnostics.NONE
+        }
+    val source = YouTubeMusicSource(diagnostics = diagnostics)
+    val engine = VlcAudioEngine(diagnostics = diagnostics)
+    val controller = QueuePlaybackController(engine, source, scope, diagnostics)
     val appState = AppState(source, scope)
     application {
         Window(

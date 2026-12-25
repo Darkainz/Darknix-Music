@@ -46,6 +46,9 @@ data class EngineState(
     val position: Duration = Duration.ZERO,
     val duration: Duration? = null,
     val error: MusicError? = null,
+    /** Pour le journal seulement : nom de code de la panne (jamais un message) et statut HTTP du flux. */
+    val errorDetail: String? = null,
+    val httpStatus: Int? = null,
 )
 
 enum class PlaybackStatus {

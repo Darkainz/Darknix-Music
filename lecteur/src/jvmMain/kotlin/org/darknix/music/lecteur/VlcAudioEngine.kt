@@ -3,6 +3,7 @@ package org.darknix.music.lecteur
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.darknix.music.domaine.Diagnostics
 import org.darknix.music.domaine.MusicError
 import org.darknix.music.domaine.StreamInfo
 import org.darknix.music.domaine.Track
@@ -23,6 +24,7 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 class VlcAudioEngine(
     private vararg val extraOptions: String,
+    private val diagnostics: Diagnostics = Diagnostics.NONE,
 ) : AudioEngine,
     AutoCloseable {
     private val mutableState = MutableStateFlow(EngineState())
@@ -64,6 +66,7 @@ class VlcAudioEngine(
                 position = position,
                 duration = duration,
                 error = error,
+                httpStatus = if (error != null) reader.failureStatus else null,
             )
     }
 
@@ -77,7 +80,7 @@ class VlcAudioEngine(
         track: Track,
         stream: StreamInfo,
     ) {
-        val next = Session(track.id, stream.openReader(), track.duration)
+        val next = Session(track.id, stream.openReader(diagnostics, track.id), track.duration)
         replace(next)
         vlc.execute { start(next) }
     }

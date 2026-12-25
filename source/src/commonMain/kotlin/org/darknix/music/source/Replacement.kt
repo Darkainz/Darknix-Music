@@ -2,6 +2,8 @@ package org.darknix.music.source
 
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import org.darknix.music.domaine.DiagnosticStep
+import org.darknix.music.domaine.Diagnostics
 import org.darknix.music.domaine.MusicError
 import org.darknix.music.domaine.Outcome
 import org.darknix.music.domaine.StreamInfo
@@ -9,6 +11,7 @@ import org.darknix.music.domaine.Track
 import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 // Repli quand la source refuse un titre (chaînes « Artiste - Topic » dans certaines régions) : la même
 // chanson en vidéo ordinaire. Mieux vaut ne rien jouer que jouer une autre chanson.
@@ -31,11 +34,13 @@ internal suspend fun streamWithFallback(
     track: Track,
     extract: suspend (String) -> Outcome<StreamInfo>,
     search: suspend (String) -> Outcome<List<Track>>,
+    diagnostics: Diagnostics = Diagnostics.NONE,
 ): Outcome<StreamInfo> {
     val refusal = Outcome.Failure(MusicError.STREAM_REFUSED)
     var refused = extract(track.id)
     if (refused == refusal && track.artists.none { it.name.isTopic() }) {
         currentCoroutineContext().ensureActive()
+        diagnostics.log(DiagnosticStep.RETRY, track.id, reason = "refused_asked_again")
         refused = extract(track.id)
     }
     if (refused != refusal) return refused
@@ -45,14 +50,35 @@ internal suspend fun streamWithFallback(
             ?.name
             ?.withoutTopic() ?: return refused
     currentCoroutineContext().ensureActive()
+    val searching = TimeSource.Monotonic.markNow()
+    diagnostics.log(DiagnosticStep.SEARCH, track.id, reason = "start")
     val found =
         when (val result = search("$artist ${track.title}")) {
             is Outcome.Success -> result.value
-            is Outcome.Failure -> return if (result.error == MusicError.NO_NETWORK) result else refused
+
+            is Outcome.Failure -> {
+                diagnostics.log(DiagnosticStep.SEARCH, track.id, result.error.name, elapsed = searching.elapsedNow())
+                return if (result.error == MusicError.NO_NETWORK) result else refused
+            }
         }
-    for (candidate in replacements(track, found).take(MAX_CANDIDATES)) {
+    val candidates = replacements(track, found).take(MAX_CANDIDATES)
+    diagnostics.log(
+        DiagnosticStep.SEARCH,
+        track.id,
+        reason = "candidates+${candidates.size}",
+        elapsed = searching.elapsedNow(),
+    )
+    for (candidate in candidates) {
         currentCoroutineContext().ensureActive()
+        val trying = TimeSource.Monotonic.markNow()
         val stream = extract(candidate.id)
+        diagnostics.log(
+            DiagnosticStep.CANDIDATE,
+            track.id,
+            reason = if (stream is Outcome.Failure) stream.error.name else "success",
+            candidate = candidate.id,
+            elapsed = trying.elapsedNow(),
+        )
         if (stream is Outcome.Success) return stream
         if (stream == Outcome.Failure(MusicError.NO_NETWORK)) return stream
     }
