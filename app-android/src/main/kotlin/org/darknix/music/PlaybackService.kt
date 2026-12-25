@@ -23,6 +23,7 @@ import org.darknix.music.lecteur.Media3AudioEngine
 import org.darknix.music.lecteur.PlaybackController
 import org.darknix.music.lecteur.PlaybackStatus
 import org.darknix.music.lecteur.QueuePlaybackController
+import org.darknix.music.source.MusicSource
 import org.darknix.music.source.YouTubeMusicSource
 import kotlin.time.Duration.Companion.minutes
 
@@ -39,6 +40,9 @@ class PlaybackService : MediaSessionService() {
     inner class LocalBinder : Binder() {
         val controller: PlaybackController
             get() = this@PlaybackService.controller
+
+        val source: MusicSource
+            get() = this@PlaybackService.source
     }
 
     override fun onCreate() {

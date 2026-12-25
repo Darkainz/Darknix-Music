@@ -4,13 +4,13 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import org.darknix.music.lecteur.PlaybackController
 import org.darknix.music.lecteur.PlaybackStatus
+import org.darknix.music.lecteur.toMediaMetadata
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -50,17 +50,11 @@ internal class QueuePlayer(
         // Entre deux titres, le temps d'obtenir le flux, le lecteur est à l'arrêt : sans cela le
         // service quitterait le premier plan en pleine lecture.
         if (track != null && playback.status == PlaybackStatus.LOADING && state.playbackState == Player.STATE_IDLE) {
-            val metadata =
-                MediaMetadata
-                    .Builder()
-                    .setTitle(track.title)
-                    .setArtist(track.artists.joinToString { it.name })
-                    .build()
             val item =
                 MediaItem
                     .Builder()
                     .setMediaId(track.id)
-                    .setMediaMetadata(metadata)
+                    .setMediaMetadata(track.toMediaMetadata())
                     .build()
             builder
                 .setPlaylist(listOf(MediaItemData.Builder(track.id).setMediaItem(item).build()))

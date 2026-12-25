@@ -1,0 +1,179 @@
+{
+  "contents": {
+    "twoColumnWatchNextResults": {
+      "secondaryResults": {
+        "secondaryResults": {
+          "results": [
+            {
+              "lockupViewModel": {
+                "contentImage": {
+                  "thumbnailViewModel": {
+                    "image": {
+                      "sources": [
+                        {
+                          "url": "https://i.ytimg.com/vi/xRFeoZprlj0/hqdefault.jpg",
+                          "width": 168,
+                          "height": 94
+                        },
+                        {
+                          "url": "https://i.ytimg.com/vi/xRFeoZprlj0/hqdefault.jpg",
+                          "width": 336,
+                          "height": 188
+                        }
+                      ]
+                    },
+                    "overlays": [
+                      {
+                        "thumbnailBottomOverlayViewModel": {
+                          "badges": [
+                            {
+                              "thumbnailBadgeViewModel": {
+                                "text": "1:16:01"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                "metadata": {
+                  "lockupMetadataViewModel": {
+                    "title": {
+                      "content": "𝐏𝐥𝐚𝐲𝐥𝐢𝐬𝐭 │ Daft Punk Great Hits - 다프트 펑크 명곡 플레이리스트"
+                    },
+                    "metadata": {
+                      "contentMetadataViewModel": {
+                        "metadataRows": [
+                          {
+                            "metadataParts": [
+                              {
+                                "text": {
+                                  "content": "Dream Loop"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "contentId": "xRFeoZprlj0",
+                "contentType": "LOCKUP_CONTENT_TYPE_VIDEO"
+              }
+            },
+            {
+              "lockupViewModel": {
+                "contentImage": {
+                  "thumbnailViewModel": {
+                    "image": {
+                      "sources": [
+                        {
+                          "url": "https://i.ytimg.com/vi/IbERziyVeio/hqdefault.jpg",
+                          "width": 168,
+                          "height": 94
+                        },
+                        {
+                          "url": "https://i.ytimg.com/vi/IbERziyVeio/hqdefault.jpg",
+                          "width": 336,
+                          "height": 188
+                        }
+                      ]
+                    },
+                    "overlays": [
+                      {
+                        "thumbnailBottomOverlayViewModel": {
+                          "badges": [
+                            {
+                              "thumbnailBadgeViewModel": {
+                                "text": "1:02:51"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                "metadata": {
+                  "lockupMetadataViewModel": {
+                    "title": {
+                      "content": "Rihanna, Ed Sheeran, Bruno Mars, Dua Lipa, Adele, Maroon 5, The Weeknd 🍀 Billboard Top 50 This Week"
+                    },
+                    "metadata": {
+                      "contentMetadataViewModel": {
+                        "metadataRows": [
+                          {
+                            "metadataParts": [
+                              {
+                                "text": {
+                                  "content": "Top Pop Songs"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "contentId": "IbERziyVeio",
+                "contentType": "LOCKUP_CONTENT_TYPE_VIDEO"
+              }
+            },
+            {
+              "lockupViewModel": {
+                "contentId": "RDexemple",
+                "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST",
+                "metadata": {
+                  "lockupMetadataViewModel": {
+                    "title": {
+                      "content": "Mix"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "compactVideoRenderer": {
+                "videoId": "XPFJOMBmn0E",
+                "title": {
+                  "runs": [
+                    {
+                      "text": "Daft Punk : Get Lucky // Grammys Rehearsal (HD)"
+                    }
+                  ]
+                },
+                "longBylineText": {
+                  "runs": [
+                    {
+                      "text": "Daft Punk – Archives"
+                    }
+                  ]
+                },
+                "thumbnail": {
+                  "thumbnails": [
+                    {
+                      "url": "https://i.ytimg.com/vi/XPFJOMBmn0E/hq720.jpg",
+                      "width": 360,
+                      "height": 202
+                    },
+                    {
+                      "url": "https://i.ytimg.com/vi/XPFJOMBmn0E/hq720.jpg",
+                      "width": 720,
+                      "height": 404
+                    }
+                  ]
+                },
+                "lengthText": {
+                  "simpleText": "5:40"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,204 @@
+{
+  "contents": {
+    "twoColumnSearchResultsRenderer": {
+      "primaryContents": {
+        "sectionListRenderer": {
+          "contents": [
+            {
+              "itemSectionRenderer": {
+                "contents": [
+                  {
+                    "videoRenderer": {
+                      "videoId": "CCHdMIEGaaM",
+                      "title": {
+                        "runs": [
+                          {
+                            "text": "Daft Punk - Get Lucky (Official Video) feat. Pharrell Williams and Nile Rodgers"
+                          }
+                        ]
+                      },
+                      "ownerText": {
+                        "runs": [
+                          {
+                            "text": "convar HUN"
+                          }
+                        ]
+                      },
+                      "thumbnail": {
+                        "thumbnails": [
+                          {
+                            "url": "https://i.ytimg.com/vi/CCHdMIEGaaM/hq720.jpg",
+                            "width": 360,
+                            "height": 202
+                          },
+                          {
+                            "url": "https://i.ytimg.com/vi/CCHdMIEGaaM/hq720.jpg",
+                            "width": 720,
+                            "height": 404
+                          }
+                        ]
+                      },
+                      "lengthText": {
+                        "simpleText": "4:08"
+                      }
+                    }
+                  },
+                  {
+                    "videoRenderer": {
+                      "videoId": "5glDAaCaazc",
+                      "title": {
+                        "runs": [
+                          {
+                            "text": "Daft Punk - Get Lucky (Lyrics) ft. Pharrell Williams, Nile Rodgers"
+                          }
+                        ]
+                      },
+                      "ownerText": {
+                        "runs": [
+                          {
+                            "text": "7clouds"
+                          }
+                        ]
+                      },
+                      "thumbnail": {
+                        "thumbnails": [
+                          {
+                            "url": "https://i.ytimg.com/vi/5glDAaCaazc/hq720.jpg",
+                            "width": 360,
+                            "height": 202
+                          },
+                          {
+                            "url": "https://i.ytimg.com/vi/5glDAaCaazc/hq720.jpg",
+                            "width": 720,
+                            "height": 404
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "videoRenderer": {
+                      "videoId": "5NV6Rdv1a3I",
+                      "title": {
+                        "runs": [
+                          {
+                            "text": "Daft Punk - Get Lucky (Official Audio) ft. Pharrell Williams, Nile Rodgers"
+                          }
+                        ]
+                      },
+                      "longBylineText": {
+                        "runs": [
+                          {
+                            "text": "Daft Punk"
+                          }
+                        ]
+                      },
+                      "thumbnail": {
+                        "thumbnails": [
+                          {
+                            "url": "https://i.ytimg.com/vi/5NV6Rdv1a3I/hq720.jpg",
+                            "width": 360,
+                            "height": 202
+                          },
+                          {
+                            "url": "https://i.ytimg.com/vi/5NV6Rdv1a3I/hq720.jpg",
+                            "width": 720,
+                            "height": 404
+                          }
+                        ]
+                      },
+                      "lengthText": {
+                        "simpleText": "4:09"
+                      }
+                    }
+                  },
+                  {
+                    "videoRenderer": {
+                      "videoId": "CCHdMIEGaaM",
+                      "title": {
+                        "runs": [
+                          {
+                            "text": "Daft Punk - Get Lucky (Official Video) feat. Pharrell Williams and Nile Rodgers"
+                          }
+                        ]
+                      },
+                      "ownerText": {
+                        "runs": [
+                          {
+                            "text": "convar HUN"
+                          }
+                        ]
+                      },
+                      "thumbnail": {
+                        "thumbnails": [
+                          {
+                            "url": "https://i.ytimg.com/vi/CCHdMIEGaaM/hq720.jpg",
+                            "width": 360,
+                            "height": 202
+                          },
+                          {
+                            "url": "https://i.ytimg.com/vi/CCHdMIEGaaM/hq720.jpg",
+                            "width": 720,
+                            "height": 404
+                          }
+                        ]
+                      },
+                      "lengthText": {
+                        "simpleText": "4:08"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "continuationItemRenderer": {
+                "continuationEndpoint": {
+                  "continuationCommand": {
+                    "token": "JETON-PAGE-2"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "secondaryContents": {
+        "videoRenderer": {
+          "videoId": "DvE7O3bLQgE",
+          "title": {
+            "runs": [
+              {
+                "text": "Daft Punk - Get Lucky (Feat. Pharrell Williams)"
+              }
+            ]
+          },
+          "ownerText": {
+            "runs": [
+              {
+                "text": "EXPO STORY"
+              }
+            ]
+          },
+          "thumbnail": {
+            "thumbnails": [
+              {
+                "url": "https://i.ytimg.com/vi/DvE7O3bLQgE/hq720.jpg",
+                "width": 360,
+                "height": 202
+              },
+              {
+                "url": "https://i.ytimg.com/vi/DvE7O3bLQgE/hq720.jpg",
+                "width": 720,
+                "height": 404
+              }
+            ]
+          },
+          "lengthText": {
+            "simpleText": "6:09"
+          }
+        }
+      }
+    }
+  }
+}

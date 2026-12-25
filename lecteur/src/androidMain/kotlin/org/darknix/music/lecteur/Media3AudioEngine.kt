@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -29,6 +30,15 @@ import org.darknix.music.domaine.StreamInfo
 import org.darknix.music.domaine.Track
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+
+/** Ce que la session média montre d'un titre ; Media3 télécharge lui-même la pochette. */
+fun Track.toMediaMetadata(): MediaMetadata =
+    MediaMetadata
+        .Builder()
+        .setTitle(title)
+        .setArtist(artists.joinToString { it.name })
+        .setArtworkUri(artworkUrl?.let(Uri::parse))
+        .build()
 
 /** Moteur Android et TV. Tout se passe sur le fil principal, celui de [scope] compris. */
 @OptIn(UnstableApi::class)
@@ -108,13 +118,8 @@ class Media3AudioEngine(
                 .Builder()
                 .setMediaId(track.id)
                 .setUri("darknix://track/${track.id}")
-                .setMediaMetadata(
-                    MediaMetadata
-                        .Builder()
-                        .setTitle(track.title)
-                        .setArtist(track.artists.joinToString { it.name })
-                        .build(),
-                ).build()
+                .setMediaMetadata(track.toMediaMetadata())
+                .build()
         val source =
             ProgressiveMediaSource
                 .Factory { ChunkedDataSource(stream::openReader) }
