@@ -123,6 +123,13 @@ Ensuite : lecteur et file d'attente → recherche et pages → bibliothèque →
 - Les messages d'erreur réseau contiennent l'URL signée et l'adresse IP : à masquer dans les journaux.
 - Java 25 (celui d'Android Studio) et Gradle 9.9.4 conviennent, Java 21 n'a pas été nécessaire.
 
+### Ajustements de l'étape 1
+
+- `lecteur` est séparé en deux contrats : `AudioEngine` (un par plateforme, joue un flux) et `PlaybackController` (partagé, gère la file, les réessais et l'arrêt après 3 échecs).
+- `source` dépend aussi de `paroles`, pour fournir les paroles synchronisées de YouTube en repli.
+- Compose Multiplatform 1.12.2 et non 1.13.0, qui exigerait compileSdk 37.1.
+- À l'étape 2, `lecteur` devra devenir multiplateforme pour accueillir Media3 et libVLC.
+
 ## 10. Vérification
 
 - Tests automatiques : file d'attente, bibliothèque, choix et calage des paroles, `source` avec des réponses enregistrées.
