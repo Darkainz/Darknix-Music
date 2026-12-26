@@ -31,6 +31,8 @@ private enum class Answer { PLAYABLE, REFUSED, AGE, BOT_CHECK, NO_NETWORK }
 
 /** Répond à la place de YouTube : aucune requête ne sort. Note chaque demande de lecture et de recherche. */
 private class FakeYouTube(
+    /** Les demandes de lecture faites avec l'une des [badPages] premières pages sont rejetées (HTTP 400). */
+    private val badPages: Int = 0,
     private val answer: (videoId: String, attempt: Int) -> Answer,
 ) : Interceptor {
     val players = mutableListOf<String>()
@@ -51,6 +53,7 @@ private class FakeYouTube(
                 val id = checkNotNull(VIDEO_ID.find(body)).groupValues[1]
                 players += id
                 CLIENT_VERSION.find(body)?.let { clientVersions += it.groupValues[1] }
+                if (pages <= badPages) return response(chain, "application/json", "{}", code = 400)
                 val answer = answer(id, players.count { it == id })
                 if (answer == Answer.NO_NETWORK) throw IOException("offline")
                 response(chain, "application/json", player(id, answer))
@@ -209,6 +212,23 @@ class ExtractionRequestsTest {
         assertEquals(Outcome.Failure(MusicError.SOURCE_FAILURE), stream(youtube))
 
         assertEquals(listOf(WANTED), youtube.players)
+        assertEquals(0, youtube.searches)
+    }
+
+    @Test
+    fun aRejectedRequestDropsTheStoredPage() {
+        val youtube = FakeYouTube(badPages = 1) { _, _ -> Answer.PLAYABLE }
+
+        YouTubeMusicSource(StreamQuality.HIGH, org.darknix.music.domaine.Diagnostics.NONE, youtube).use {
+            runBlocking {
+                assertEquals(Outcome.Failure(MusicError.SOURCE_FAILURE), it.stream(track))
+                assertIs<Outcome.Success<StreamInfo>>(it.stream(track))
+                assertIs<Outcome.Success<StreamInfo>>(it.stream(track))
+            }
+        }
+
+        // Une page neuve après le rejet, puis de nouveau gardée.
+        assertEquals(2, youtube.pages)
         assertEquals(0, youtube.searches)
     }
 
