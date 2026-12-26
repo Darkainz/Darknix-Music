@@ -36,6 +36,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
@@ -93,31 +94,31 @@ class YouTubeMusicSource internal constructor(
     private val innerTube = InnerTube(httpClient = httpClient, logger = libraryLogger)
     private val extractionTube =
         InnerTube(httpClient = extractionClient, logger = libraryLogger).also { it.locale = innerTube.locale }
-    private val extractor: InnerTubeExtractor
+    private val configStore =
+        RemotePlayerConfigStore(
+            httpClient = extractionClient,
+            repository = PlayerConfigRepository.disabled(),
+            logger = libraryLogger,
+        )
+    private val cipher = YouTubeCipherService(extractionClient, configStore, logger = libraryLogger)
 
-    init {
-        val configStore =
-            RemotePlayerConfigStore(
-                httpClient = extractionClient,
-                repository = PlayerConfigRepository.disabled(),
-                logger = libraryLogger,
-            )
-        val cipher = YouTubeCipherService(extractionClient, configStore, logger = libraryLogger)
-        extractor =
-            InnerTubeExtractor(
-                configParser =
-                    YtConfigParserImpl(
-                        extractionClient,
-                        extractionTube,
-                        configStore,
-                        cipherService = cipher,
-                        logger = libraryLogger,
-                    ),
-                cipherService = cipher,
-                innerTube = extractionTube,
-                logger = libraryLogger,
-            )
-    }
+    /** Remplacé quand YouTube rejette une demande : voir [extract]. */
+    private val extractor = MutableStateFlow(newExtractor())
+
+    private fun newExtractor() =
+        InnerTubeExtractor(
+            configParser =
+                YtConfigParserImpl(
+                    extractionClient,
+                    extractionTube,
+                    configStore,
+                    cipherService = cipher,
+                    logger = libraryLogger,
+                ),
+            cipherService = cipher,
+            innerTube = extractionTube,
+            logger = libraryLogger,
+        )
 
     override suspend fun stream(track: Track): Outcome<StreamInfo> =
         background {
@@ -142,10 +143,11 @@ class YouTubeMusicSource internal constructor(
     private suspend fun extract(videoId: String): Outcome<StreamInfo> {
         val start = TimeSource.Monotonic.markNow()
         diagnostics.log(DiagnosticStep.EXTRACTION, videoId, reason = "start")
+        val current = extractor.value
         val stream =
             try {
                 libraryDiagnostics.tracking(videoId) {
-                    extractor.extract(
+                    current.extract(
                         videoId = videoId,
                         hints =
                             ContentHints(wantVideo = false, playbackClientOverrideId = STREAM_CLIENT)
@@ -158,6 +160,11 @@ class YouTubeMusicSource internal constructor(
                 throw e
             } catch (e: Exception) {
                 diagnostics.logExtractionFailure(videoId, e, start.elapsedNow())
+                // La bibliothèque garde la page YouTube lue pendant des heures et, avec une seule demande
+                // permise, ne la relit pas après un rejet : un extracteur neuf la relit à la tentative suivante.
+                if (e.httpStatus() == REJECTED_REQUEST && extractor.compareAndSet(current, newExtractor())) {
+                    diagnostics.log(DiagnosticStep.CACHE, videoId, reason = "watch_page_dropped")
+                }
                 throw e
             }
         diagnostics.logAttempts(videoId, stream?.streamDiagnostics)
@@ -315,6 +322,9 @@ private const val MAX_ARTWORK_BYTES = 4 * 1024 * 1024
  * bibliothèque, lente et sans succès sur une vidéo refusée.
  */
 private const val STREAM_CLIENT = "VISIONOS_0_1"
+
+/** « Bad Request » : la demande elle-même est refusée, quel que soit le titre. */
+private const val REJECTED_REQUEST = 400
 
 private fun httpClient(interceptor: Interceptor?): HttpClient =
     HttpClient(OkHttp) {

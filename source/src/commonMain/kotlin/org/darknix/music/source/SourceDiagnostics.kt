@@ -152,7 +152,7 @@ internal fun Diagnostics.logExtractionFailure(
     )
 }
 
-private fun Throwable.httpStatus(): Int? =
+internal fun Throwable.httpStatus(): Int? =
     generateSequence(this) { it.cause }
         .take(MAX_DEPTH)
         .filterIsInstance<InnerTubeHttpException>()
