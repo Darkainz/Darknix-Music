@@ -17,7 +17,19 @@ Status: in development, no published release yet. You build it yourself.
 - Keeps favorites, the last 100 tracks played (you can clear them) and your own playlists on the device, without any account.
 - Shows synced lyrics from [LRCLIB](https://lrclib.net) when they exist. They can be slightly off.
 - Works with a TV remote. English and French.
+- On TV, you can type a search from your phone (see below).
 - Needs Android 8 or later; on Windows, VLC (64-bit) must be installed.
+
+### Typing from your phone (TV)
+
+The TV search screen shows a QR code. Scan it with a phone on the same local network, type your search and send it: the TV runs it. If the scan fails, type the address shown under the code.
+
+- The TV opens a small web page only while this screen is shown and the app is in the foreground, on its local network address. Nothing goes through the Internet.
+- The address holds a random code that works for one text, of 200 characters at most.
+- The connection is plain HTTP, not encrypted: someone listening on your network can read the code and the text. Do not use it on a network you do not trust, and do not type a password there.
+- A VPN, a guest network or client isolation on the router can block the phone. The TV remote still works.
+
+The QR code is drawn with [QR Code generator](https://www.nayuki.io/page/qr-code-generator-library) by Project Nayuki (MIT license).
 
 ### What leaves your device
 
@@ -53,7 +65,19 @@ Un lecteur de musique libre (GPL-3.0) pour téléphone Android, Android TV et Wi
 - Garde sur l'appareil, sans compte, les favoris, les 100 derniers titres écoutés (effaçables) et vos playlists.
 - Affiche les paroles synchronisées de [LRCLIB](https://lrclib.net) quand elles existent. Un léger décalage reste possible.
 - Se pilote à la télécommande. Français et anglais.
+- Sur la télé, on peut taper une recherche depuis son téléphone (voir ci-dessous).
 - Demande Android 8 ou plus ; sous Windows, VLC (64 bits) doit être installé.
+
+### Taper depuis son téléphone (TV)
+
+L'écran de recherche de la télé affiche un QR code. Scannez-le avec un téléphone du même réseau local, tapez votre recherche et envoyez-la : la télé la lance. Si le scan échoue, tapez l'adresse affichée sous le code.
+
+- La télé n'ouvre une petite page web que tant que cet écran est affiché et l'application au premier plan, sur son adresse du réseau local. Rien ne passe par Internet.
+- L'adresse contient un code aléatoire qui sert pour un seul texte, de 200 caractères au plus.
+- La liaison est en HTTP simple, non chiffrée : quelqu'un qui écoute votre réseau peut lire le code et le texte. Ne l'utilisez pas sur un réseau douteux, et n'y tapez pas de mot de passe.
+- Un VPN, un réseau invité ou l'isolation des appareils par la box peuvent bloquer le téléphone. La télécommande reste utilisable.
+
+Le QR code est dessiné avec [QR Code generator](https://www.nayuki.io/page/qr-code-generator-library), de Project Nayuki (licence MIT).
 
 ### Ce qui quitte votre appareil
 

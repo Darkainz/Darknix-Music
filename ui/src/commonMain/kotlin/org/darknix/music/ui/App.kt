@@ -1,11 +1,13 @@
 package org.darknix.music.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.unit.dp
 import org.darknix.music.lecteur.PlaybackController
 import org.darknix.music.ui.resources.Res
@@ -34,6 +38,14 @@ private val WIDE_FROM = 840.dp
 fun App(
     state: AppState?,
     controller: PlaybackController?,
+) = App(state, controller, isTelevision())
+
+/** Une télé a sa disposition, quelle que soit la largeur qu'elle annonce. */
+@Composable
+internal fun App(
+    state: AppState?,
+    controller: PlaybackController?,
+    television: Boolean,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.background)) {
         val wide = maxWidth >= WIDE_FROM
@@ -44,39 +56,77 @@ fun App(
         val entry = state.current
         // En large, les marges couvrent la zone que certaines télés rognent (5 %).
         val margins =
-            if (wide) {
+            if (wide || television) {
                 Modifier.padding(horizontal = 48.dp, vertical = 27.dp)
             } else {
                 Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             }
-        CompositionLocalProvider(LocalArtworks provides state.artworks, LocalFocusMemory provides entry.focus) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().then(margins)) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    // Chaque écran repart de zéro ; ce qui doit rester est dans l'entrée de la pile.
-                    key(entry.id) {
-                        when (val screen = entry.screen) {
-                            Screen.Home -> HomeScreen(state)
-                            is Screen.Results -> ResultsScreen(state, screen, controller)
-                            is Screen.PlaylistDetail -> PlaylistScreen(state, screen, controller)
-                            is Screen.AlbumDetail -> AlbumScreen(state, screen, controller)
-                            is Screen.ArtistDetail -> ArtistScreen(state, screen)
-                            Screen.NowPlaying -> NowPlayingScreen(state, controller, wide)
-                            is Screen.Favorites -> FavoritesScreen(state, screen, controller)
-                            is Screen.Recents -> RecentsScreen(state, screen, controller)
-                            is Screen.Playlists -> PlaylistsScreen(state, screen)
-                            is Screen.LocalPlaylist -> LocalPlaylistScreen(state, screen, controller)
-                            is Screen.ConfirmDeletion -> ConfirmDeletionScreen(state, screen)
-                            Screen.ConfirmHistoryClearing -> ConfirmHistoryClearingScreen(state)
-                        }
+        CompositionLocalProvider(
+            LocalArtworks provides state.artworks,
+            LocalFocusMemory provides entry.focus,
+            LocalTelevision provides television,
+        ) {
+            val screen: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        // Chaque écran repart de zéro ; ce qui doit rester est dans l'entrée de la pile.
+                        key(entry.id) { CurrentScreen(state, controller, wide) }
+                    }
+                    if (state.writeFailed) {
+                        Label(stringResource(Res.string.library_write_failed), color = Palette.error, maxLines = 2)
+                    }
+                    // Sur la télé, le menu la remplace : sous une longue liste, elle est hors d'atteinte.
+                    if (!television && entry.screen != Screen.NowPlaying) {
+                        // Recréée avec chaque écran : sinon, seule à survivre, elle prendrait le focus.
+                        key(entry.id) { NowPlayingBar(state, controller) }
                     }
                 }
-                if (state.writeFailed) {
-                    Label(stringResource(Res.string.library_write_failed), color = Palette.error, maxLines = 2)
+            }
+            val area = Modifier.fillMaxSize().safeDrawingPadding().then(margins)
+            if (television) {
+                Row(area, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // Masqué sur « En cours », qui a besoin de toute la largeur.
+                    if (entry.screen != Screen.NowPlaying) TvMenu(state, controller)
+                    screen(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            // Revenir du menu rend le focus à l'élément quitté.
+                            .focusProperties {
+                                onEnter = {
+                                    if (requestedFocusDirection == FocusDirection.Right) {
+                                        entry.focus.holder?.requestFocus()
+                                    }
+                                }
+                            }.focusGroup(),
+                    )
                 }
-                // Recréée avec chaque écran : sinon, seule à survivre, elle prendrait le focus au passage.
-                if (entry.screen != Screen.NowPlaying) key(entry.id) { NowPlayingBar(state, controller) }
+            } else {
+                screen(area)
             }
         }
+    }
+}
+
+@Composable
+private fun CurrentScreen(
+    state: AppState,
+    controller: PlaybackController,
+    wide: Boolean,
+) {
+    when (val screen = state.current.screen) {
+        Screen.Home -> if (LocalTelevision.current) TvSearchScreen(state) else HomeScreen(state)
+        is Screen.Results -> ResultsScreen(state, screen, controller)
+        is Screen.PlaylistDetail -> PlaylistScreen(state, screen, controller)
+        is Screen.AlbumDetail -> AlbumScreen(state, screen, controller)
+        is Screen.ArtistDetail -> ArtistScreen(state, screen)
+        Screen.NowPlaying -> NowPlayingScreen(state, controller, wide)
+        is Screen.Favorites -> FavoritesScreen(state, screen, controller)
+        is Screen.Recents -> RecentsScreen(state, screen, controller)
+        is Screen.Playlists -> PlaylistsScreen(state, screen)
+        is Screen.LocalPlaylist -> LocalPlaylistScreen(state, screen, controller)
+        is Screen.ConfirmDeletion -> ConfirmDeletionScreen(state, screen)
+        Screen.ConfirmHistoryClearing -> ConfirmHistoryClearingScreen(state)
     }
 }
 

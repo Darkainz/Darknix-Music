@@ -73,7 +73,7 @@ app-windows ──┘                      ├── bibliotheque (SQLDelight)
 | `bibliotheque` | favoris, playlists, historique | domaine |
 | `paroles` | trouve et synchronise les paroles | domaine |
 | `ui` | écrans partagés, mise en page téléphone et bureau, mise en page TV | les interfaces ci-dessus |
-| `saisie-tv` | QR code et petite page web locale pour taper depuis le téléphone | ui |
+| `saisie-tv` | QR code et petite page web locale pour taper depuis le téléphone | rien (`app-android` le relie à `ui`) |
 
 L'interface `source` isole YouTube : quand il change, ou si l'on ajoute une autre source, le reste ne bouge pas.
 

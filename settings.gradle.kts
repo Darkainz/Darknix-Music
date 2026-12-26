@@ -26,6 +26,7 @@ include(
     ":lecteur",
     ":bibliotheque",
     ":paroles",
+    ":saisie-tv",
     ":ui",
     ":app-android",
     ":app-windows",

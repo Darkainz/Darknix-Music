@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -51,7 +52,13 @@ internal fun Modifier.rememberedFocus(
     val memory = LocalFocusMemory.current
     val requester = remember { FocusRequester() }
     if (memory.wants(key, isDefault)) RequestFocus(requester)
-    return focusRequester(requester).onFocusChanged { if (it.isFocused) memory.focused(key) }
+    DisposableEffect(memory, requester) { onDispose { if (memory.holder === requester) memory.holder = null } }
+    return focusRequester(requester).onFocusChanged {
+        if (it.isFocused) {
+            memory.focused(key)
+            memory.holder = requester
+        }
+    }
 }
 
 /** Focus d'attente (chargement, page vide) : il n'est pas mémorisé, le contenu le reprendra. */
@@ -65,7 +72,7 @@ internal fun Modifier.provisionalFocus(): Modifier {
 
 @Composable
 private fun RequestFocus(requester: FocusRequester) {
-    val television = isTelevision()
+    val television = LocalTelevision.current
     val inputMode = LocalInputModeManager.current
     LaunchedEffect(requester) {
         // L'élément doit être placé avant de pouvoir prendre le focus.

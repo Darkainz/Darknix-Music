@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
     private var controller by mutableStateOf<PlaybackController?>(null)
 
     private var appState by mutableStateOf<AppState?>(null)
+    private var isStarted = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private val connection =
@@ -38,7 +39,11 @@ class MainActivity : ComponentActivity() {
             ) {
                 val service = binder as PlaybackService.LocalBinder
                 controller = service.controller
-                if (appState == null) appState = AppState(service.source, scope, service.library, processLyrics)
+                if (appState == null) {
+                    appState =
+                        AppState(service.source, scope, service.library, processLyrics, LanPhoneKeyboard)
+                            .also { it.setForeground(isStarted) }
+                }
             }
 
             override fun onServiceDisconnected(name: ComponentName) {
@@ -55,6 +60,18 @@ class MainActivity : ComponentActivity() {
             appState?.let { state -> BackHandler(enabled = state.canGoBack) { state.back() } }
             App(appState, controller)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        isStarted = true
+        appState?.setForeground(true)
+    }
+
+    override fun onStop() {
+        isStarted = false
+        appState?.setForeground(false)
+        super.onStop()
     }
 
     override fun onDestroy() {

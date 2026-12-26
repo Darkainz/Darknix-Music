@@ -3,6 +3,7 @@ package org.darknix.music.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
 
 /**
  * Le focus d'un écran : l'élément choisi en dernier, à retrouver au retour.
@@ -16,6 +17,9 @@ internal class FocusMemory {
         private set
     var armed by mutableStateOf(true)
         private set
+
+    /** L'élément choisi en dernier, tant qu'il est affiché : le menu de la télé y ramène. */
+    var holder: FocusRequester? = null
 
     /** Les lignes affichées au dernier [follow], pour trouver la voisine d'une ligne retirée. */
     private var rows = emptyList<String>()

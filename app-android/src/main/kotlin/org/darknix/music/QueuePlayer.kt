@@ -36,6 +36,9 @@ internal class QueuePlayer(
                     Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
                     Player.COMMAND_SEEK_TO_PREVIOUS,
                     Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                    // Avance et retour rapides de la télécommande.
+                    Player.COMMAND_SEEK_BACK,
+                    Player.COMMAND_SEEK_FORWARD,
                 )
                 // Sinon transmises au lecteur sans passer par le contrôleur.
                 .removeAll(
@@ -44,7 +47,13 @@ internal class QueuePlayer(
                     Player.COMMAND_SET_REPEAT_MODE,
                     Player.COMMAND_SET_SHUFFLE_MODE,
                 ).build()
-        val builder = state.buildUpon().setAvailableCommands(commands)
+        val builder =
+            state
+                .buildUpon()
+                .setAvailableCommands(commands)
+                // Les mêmes sauts qu'à l'écran.
+                .setSeekBackIncrementMs(SEEK_STEP_MS)
+                .setSeekForwardIncrementMs(SEEK_STEP_MS)
         val playback = controller.state.value
         val track = playback.queue.current
         // Entre deux titres, le temps d'obtenir le flux, le lecteur est à l'arrêt : sans cela le
@@ -93,4 +102,8 @@ internal class QueuePlayer(
     }
 
     private fun done(): ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    private companion object {
+        const val SEEK_STEP_MS = 10_000L
+    }
 }
