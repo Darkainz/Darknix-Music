@@ -47,6 +47,39 @@ The QR code is drawn with [QR Code generator](https://www.nayuki.io/page/qr-code
 
 The project runs no server and collects no telemetry. Uninstalling on Android deletes the local library.
 
+### Install
+
+No release is published yet: these steps apply to packages you built yourself (see Build) or that someone you trust built and gave you. There is no Play Store version.
+
+**Android phone.** Copy the APK to the phone and open it. Android asks you to allow the app you opened it from (browser or file manager) to install unknown apps.
+
+**Android TV.** The same APK serves the TV. Either put it on a USB stick and open it with a file manager installed on the TV (allow that file manager to install unknown apps), or, with debugging turned on in the TV's developer options, run `adb install` with the APK file from a computer.
+
+**Coming from a debug build.** A release APK is signed with another key, so Android refuses to install it over a debug build. Uninstall the debug build once, then install. Uninstalling deletes your favorites, playlists, history and settings.
+
+**Windows (64-bit).** Install [VLC](https://www.videolan.org/) (64-bit) first: it is not included, and nothing plays without it. Then use one of the two:
+
+- the MSI: run it. It installs for your user only and adds Start menu and desktop shortcuts;
+- the portable zip: extract it anywhere and run `Darknix Music.exe` in the `Darknix Music` folder.
+
+The Windows packages are not code signed, so SmartScreen is likely to show "Windows protected your PC". If you trust where the file comes from and its SHA-256 matches, choose "More info", then "Run anyway".
+
+**Check a download.** Compare the SHA-256 of the file with the one given by whoever built it, ideally through another channel. They must be identical.
+
+```
+Get-FileHash -Algorithm SHA256 <file>   # Windows PowerShell
+sha256sum <file>                        # Linux, or Git Bash
+```
+
+### Where your data lives
+
+- Android: in the application's private storage (see also Android backup above). Uninstalling deletes it.
+- Windows, installed or portable: in `%APPDATA%\Darknix Music`. Uninstalling or deleting the program folder does not remove it; delete that folder to erase your data.
+
+### Licences
+
+Darknix Music is under GPL-3.0 (see `LICENSE`). Settings > Licences lists the components shipped with the application and their texts. This software is based in part on the work of the Independent JPEG Group. The Windows packages include an OpenJDK runtime (Eclipse Temurin 17, GPL-2.0 with Classpath Exception); its notices are in the `runtime\legal` folder of the application, and its source is at [adoptium/jdk17u](https://github.com/adoptium/jdk17u).
+
 ### Build
 
 Requirements: a recent JDK (the one bundled with Android Studio works) and the Android SDK (`ANDROID_HOME` or `local.properties`).
@@ -55,6 +88,37 @@ Requirements: a recent JDK (the one bundled with Android Studio works) and the A
 ./gradlew :app-android:assembleDebug   # APK for phone and TV
 ./gradlew :app-windows:run             # desktop application
 ./gradlew test allTests ktlintCheck    # tests (all modules) and code style
+```
+
+#### Packages
+
+The version is written once, `darknix.version` in `gradle.properties`.
+
+**Signing key (once).** An APK must be signed to be installed. Create your own key with the JDK's `keytool`, outside the repository; it asks for the password and your details interactively, so the password does not end up in a script or in the shell history. **Those details are public**: they go into the certificate inside every APK you hand out, where anyone can read them. Answer with a project name (for example `Darknix Music`), not your own name or city:
+
+```
+keytool -genkeypair -v -keystore <path/outside/the/repository/darknix.jks> -alias darknix -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Keep a copy of the file and the password in a safe place: without them, you cannot update an installed application. Never commit them.
+
+**Signed APK.** Set the four values as environment variables (or as Gradle properties in the `gradle.properties` of your Gradle user folder, where they are stored in clear text; never in this repository). `DARKNIX_KEYSTORE` is an absolute path. With the key created above, the key password is the same as the keystore password. In PowerShell 7:
+
+```
+$env:DARKNIX_KEYSTORE = "<absolute path to darknix.jks>"
+$env:DARKNIX_KEY_ALIAS = "darknix"
+$env:DARKNIX_KEYSTORE_PASSWORD = Read-Host "Password" -MaskInput
+$env:DARKNIX_KEY_PASSWORD = $env:DARKNIX_KEYSTORE_PASSWORD
+./gradlew :app-android:assembleRelease
+```
+
+The result is `app-android/build/outputs/apk/release/app-android-release.apk`; `apksigner verify --print-certs` (Android SDK build tools) checks its signature. With none of the four values, the build gives `app-android-release-unsigned.apk`, which cannot be installed; with only some of them, it stops.
+
+**Windows packages.** Build them on Windows, with a Temurin (Adoptium) 17 JDK installed, whose runtime goes into the package. The first MSI build downloads WiX 3.11.
+
+```
+./gradlew :app-windows:packageMsi          # app-windows/build/compose/binaries/main/msi/
+./gradlew :app-windows:packagePortableZip  # app-windows/build/compose/binaries/main/portable/
 ```
 
 ## Français
@@ -102,6 +166,39 @@ Le QR code est dessiné avec [QR Code generator](https://www.nayuki.io/page/qr-c
 
 Le projet n'a aucun serveur et ne collecte aucune télémétrie. Sur Android, désinstaller efface la bibliothèque locale.
 
+### Installer
+
+Aucune version n'est publiée pour l'instant : ces étapes valent pour des paquets que vous avez compilés (voir Compiler) ou qu'une personne de confiance a compilés et vous a donnés. Il n'y a pas de version sur le Play Store.
+
+**Téléphone Android.** Copiez l'APK sur le téléphone et ouvrez-le. Android demande d'autoriser l'application depuis laquelle vous l'ouvrez (navigateur ou gestionnaire de fichiers) à installer des applications inconnues.
+
+**Android TV.** Le même APK sert à la télé. Mettez-le sur une clé USB et ouvrez-le avec un gestionnaire de fichiers installé sur la télé (autorisez-le à installer des applications inconnues), ou bien, le débogage étant activé dans les options pour les développeurs de la télé, lancez `adb install` avec le fichier APK depuis un ordinateur.
+
+**Si vous aviez une version debug.** L'APK release est signé avec une autre clé : Android refuse de l'installer par-dessus une version debug. Désinstallez la version debug une fois, puis installez. La désinstallation efface vos favoris, playlists, historique et réglages.
+
+**Windows (64 bits).** Installez d'abord [VLC](https://www.videolan.org/) (64 bits) : il n'est pas inclus, et rien ne se lit sans lui. Puis au choix :
+
+- le MSI : lancez-le. Il installe pour votre seul compte et ajoute des raccourcis au menu Démarrer et sur le bureau ;
+- le zip portable : décompressez-le où vous voulez et lancez `Darknix Music.exe` dans le dossier `Darknix Music`.
+
+Les paquets Windows ne sont pas signés : SmartScreen affichera probablement « Windows a protégé votre ordinateur ». Si vous faites confiance à la provenance du fichier et que son SHA-256 correspond, choisissez « Informations complémentaires », puis « Exécuter quand même ».
+
+**Vérifier un téléchargement.** Comparez le SHA-256 du fichier avec celui donné par la personne qui l'a compilé, de préférence par un autre canal. Les deux doivent être identiques.
+
+```
+Get-FileHash -Algorithm SHA256 <fichier>   # PowerShell sous Windows
+sha256sum <fichier>                        # Linux, ou Git Bash
+```
+
+### Où sont vos données
+
+- Android : dans l'espace privé de l'application (voir aussi la sauvegarde Android ci-dessus). La désinstallation les efface.
+- Windows, version installée ou portable : dans `%APPDATA%\Darknix Music`. Désinstaller ou supprimer le dossier du programme ne l'efface pas ; supprimez ce dossier pour effacer vos données.
+
+### Licences
+
+Darknix Music est sous GPL-3.0 (voir `LICENSE`). Réglages > Licences liste les composants livrés avec l'application et leurs textes. Ce logiciel repose en partie sur le travail de l'Independent JPEG Group (« this software is based in part on the work of the Independent JPEG Group »). Les paquets Windows contiennent un environnement OpenJDK (Eclipse Temurin 17, GPL-2.0 avec exception Classpath) ; ses notices sont dans le dossier `runtime\legal` de l'application, et ses sources sur [adoptium/jdk17u](https://github.com/adoptium/jdk17u).
+
 ### Compiler
 
 Prérequis : un JDK récent (celui d'Android Studio convient) et le SDK Android (`ANDROID_HOME` ou `local.properties`).
@@ -110,4 +207,35 @@ Prérequis : un JDK récent (celui d'Android Studio convient) et le SDK Android 
 ./gradlew :app-android:assembleDebug   # APK pour téléphone et TV
 ./gradlew :app-windows:run             # application de bureau
 ./gradlew test allTests ktlintCheck    # tests (tous les modules) et style du code
+```
+
+#### Paquets
+
+La version est écrite à un seul endroit, `darknix.version` dans `gradle.properties`.
+
+**Clé de signature (une fois).** Un APK doit être signé pour être installé. Créez votre propre clé avec `keytool` (fourni avec le JDK), hors du dépôt ; il demande le mot de passe et vos informations de façon interactive, le mot de passe ne finit donc ni dans un script ni dans l'historique du terminal. **Ces informations sont publiques** : elles sont inscrites dans le certificat de chaque APK distribué, où tout le monde peut les lire. Répondez avec un nom de projet (par exemple `Darknix Music`), pas votre nom ni votre ville :
+
+```
+keytool -genkeypair -v -keystore <chemin/hors/du/depot/darknix.jks> -alias darknix -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Gardez une copie du fichier et du mot de passe en lieu sûr : sans eux, impossible de mettre à jour une application installée. Ne les ajoutez jamais au dépôt.
+
+**APK signé.** Définissez les quatre valeurs en variables d'environnement (ou en propriétés Gradle dans le `gradle.properties` de votre dossier utilisateur Gradle, où elles sont écrites en clair ; jamais dans ce dépôt). `DARKNIX_KEYSTORE` est un chemin absolu. Avec la clé créée ci-dessus, le mot de passe de la clé est le même que celui du magasin de clés. Dans PowerShell 7 :
+
+```
+$env:DARKNIX_KEYSTORE = "<chemin absolu de darknix.jks>"
+$env:DARKNIX_KEY_ALIAS = "darknix"
+$env:DARKNIX_KEYSTORE_PASSWORD = Read-Host "Mot de passe" -MaskInput
+$env:DARKNIX_KEY_PASSWORD = $env:DARKNIX_KEYSTORE_PASSWORD
+./gradlew :app-android:assembleRelease
+```
+
+Le résultat est `app-android/build/outputs/apk/release/app-android-release.apk` ; `apksigner verify --print-certs` (outils de compilation du SDK Android) vérifie sa signature. Sans aucune des quatre valeurs, la compilation donne `app-android-release-unsigned.apk`, qui ne s'installe pas ; avec une partie seulement, elle s'arrête.
+
+**Paquets Windows.** À compiler sous Windows, avec un JDK Temurin (Adoptium) 17 installé, dont l'environnement d'exécution est mis dans le paquet. La première compilation du MSI télécharge WiX 3.11.
+
+```
+./gradlew :app-windows:packageMsi          # app-windows/build/compose/binaries/main/msi/
+./gradlew :app-windows:packagePortableZip  # app-windows/build/compose/binaries/main/portable/
 ```
