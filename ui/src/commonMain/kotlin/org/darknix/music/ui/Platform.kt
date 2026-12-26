@@ -17,6 +17,13 @@ internal val LocalTelevision = staticCompositionLocalOf { false }
 /** Vrai si la touche vient du clavier à l'écran et non de la télécommande ou d'un clavier branché. */
 internal expect fun KeyEvent.isFromSoftKeyboard(): Boolean
 
+/**
+ * Fait de [language] la langue par défaut du processus, d'où les textes de l'interface sont tirés.
+ * À appeler avant de composer ces textes.
+ */
+@Composable
+internal expect fun ApplyLanguage(language: AppLanguage)
+
 /** Tant qu'il est affiché, l'écran ne s'éteint pas et l'économiseur ne démarre pas (Android seulement). */
 @Composable
 internal expect fun KeepScreenOn()

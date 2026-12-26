@@ -21,11 +21,15 @@ import org.darknix.music.domaine.Diagnostics
 import org.darknix.music.lecteur.QueuePlaybackController
 import org.darknix.music.lecteur.VlcAudioEngine
 import org.darknix.music.paroles.LrclibLyricsProvider
+import org.darknix.music.source.GitHubReleases
 import org.darknix.music.source.YouTubeMusicSource
 import org.darknix.music.ui.App
 import org.darknix.music.ui.AppState
+import org.darknix.music.ui.FileSettingsStore
+import org.darknix.music.ui.Preferences
 import org.darknix.music.ui.recordHistory
 import java.io.File
+import java.util.Locale
 
 fun main() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -36,13 +40,16 @@ fun main() {
         } else {
             Diagnostics.NONE
         }
-    val source = YouTubeMusicSource(diagnostics = diagnostics)
+    val preferences = Preferences(FileSettingsStore(dataFile("settings.properties")))
+    // Lue avant que l'interface n'applique la langue choisie.
+    val source = YouTubeMusicSource(Locale.getDefault(), { preferences.quality }, diagnostics)
     val engine = VlcAudioEngine(diagnostics = diagnostics)
     val controller = QueuePlaybackController(engine, source, scope, diagnostics)
-    val library = scope.openingLibrary { openLibrary(libraryFile()) }
+    val library = scope.openingLibrary { openLibrary(dataFile("library.db")) }
     scope.launch { recordHistory(controller.state, library) }
     val lyrics = LrclibLyricsProvider()
-    val appState = AppState(source, scope, library, lyrics)
+    val releases = GitHubReleases()
+    val appState = AppState(source, scope, library, lyrics, preferences = preferences, releases = releases)
     application {
         Window(
             onCloseRequest = {
@@ -50,6 +57,7 @@ fun main() {
                 engine.close()
                 source.close()
                 lyrics.close()
+                releases.close()
                 exitApplication()
             },
             title = "Darknix Music",
@@ -66,7 +74,7 @@ fun main() {
 }
 
 /** Dans le dossier des données de l'utilisateur, à part de l'installation. */
-private fun libraryFile(): File {
+private fun dataFile(name: String): File {
     val base = System.getenv("APPDATA")?.takeIf { it.isNotBlank() } ?: System.getProperty("user.home")
-    return File(File(base, "Darknix Music"), "library.db")
+    return File(File(base, "Darknix Music"), name)
 }

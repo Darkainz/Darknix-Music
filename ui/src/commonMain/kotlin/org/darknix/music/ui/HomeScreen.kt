@@ -24,6 +24,7 @@ import org.darknix.music.ui.resources.now_playing
 import org.darknix.music.ui.resources.recents
 import org.darknix.music.ui.resources.search
 import org.darknix.music.ui.resources.search_hint
+import org.darknix.music.ui.resources.settings
 import org.darknix.music.ui.resources.tab_playlists
 import org.darknix.music.ui.resources.tagline
 import org.jetbrains.compose.resources.stringResource
@@ -50,12 +51,14 @@ internal fun HomeScreen(state: AppState) {
                 { state.openPlaylists() },
                 Modifier.rememberedFocus("playlists"),
             )
+            Button(stringResource(Res.string.settings), state::openSettings, Modifier.rememberedFocus("settings"))
         }
         Button(
             stringResource(Res.string.now_playing),
             state::openNowPlaying,
             Modifier.rememberedFocus("nowPlaying"),
         )
+        NewVersionNotice(state.updates, align = TextAlign.Center)
     }
 }
 

@@ -3,6 +3,7 @@ package org.darknix.music
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.res.Resources
 import android.net.wifi.WifiManager
 import android.os.Binder
 import android.os.IBinder
@@ -47,7 +48,15 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private val source by lazy { YouTubeMusicSource(diagnostics = diagnostics) }
+    private val source by lazy {
+        val preferences = ProcessPreferences.get(this)
+        YouTubeMusicSource(
+            // Celle de l'appareil : la langue choisie pour l'interface n'y change rien.
+            systemLocale = Resources.getSystem().configuration.locales[0],
+            quality = { preferences.quality },
+            diagnostics = diagnostics,
+        )
+    }
     private lateinit var engine: Media3AudioEngine
     private lateinit var controller: PlaybackController
     private lateinit var session: MediaSession

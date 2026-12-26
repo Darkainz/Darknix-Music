@@ -49,6 +49,7 @@ internal fun TvSearchScreen(state: AppState) {
         ) {
             Label(stringResource(Res.string.search), style = Type.title)
             SearchBar(state, isDefaultFocus = true)
+            NewVersionNotice(state.updates)
         }
         if (state.phone.isAvailable) PhoneColumn(state.phone, Modifier.width(240.dp))
     }

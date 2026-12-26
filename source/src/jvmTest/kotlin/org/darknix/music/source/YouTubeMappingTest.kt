@@ -52,7 +52,7 @@ class YouTubeMappingTest {
     @Test
     fun onlyHttpsArtworkIsFetchedAndABlankSearchAsksNothing() =
         runTest {
-            YouTubeMusicSource().use {
+            YouTubeMusicSource(java.util.Locale.US).use {
                 assertEquals(Outcome.Failure(MusicError.SOURCE_FAILURE), it.artwork("file:///etc/passwd"))
                 assertEquals(Outcome.Success(SearchResults()), it.search("  "))
             }

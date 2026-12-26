@@ -25,6 +25,7 @@ import org.darknix.music.ui.resources.favorites
 import org.darknix.music.ui.resources.now_playing
 import org.darknix.music.ui.resources.recents
 import org.darknix.music.ui.resources.search
+import org.darknix.music.ui.resources.settings
 import org.darknix.music.ui.resources.tab_playlists
 import org.jetbrains.compose.resources.stringResource
 
@@ -55,6 +56,7 @@ internal fun TvMenu(
                     Section.FAVORITES -> Res.string.favorites
                     Section.RECENTS -> Res.string.recents
                     Section.PLAYLISTS -> Res.string.tab_playlists
+                    Section.SETTINGS -> Res.string.settings
                 }
             Button(
                 stringResource(title),

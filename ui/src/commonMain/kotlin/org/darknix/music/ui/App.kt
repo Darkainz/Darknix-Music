@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -33,6 +34,12 @@ import org.jetbrains.compose.resources.stringResource
 
 private val WIDE_FROM = 840.dp
 
+/**
+ * La langue choisie. Statique : quand elle change, tout ce qui est en dessous est recomposé, donc chaque
+ * texte relu, sans que les écrans perdent leur état ni leur focus.
+ */
+private val LocalLanguage = staticCompositionLocalOf { AppLanguage.SYSTEM }
+
 /** [state] et [controller] valent null tant que le service de lecture n'est pas joint. */
 @Composable
 fun App(
@@ -43,6 +50,20 @@ fun App(
 /** Une télé a sa disposition, quelle que soit la largeur qu'elle annonce. */
 @Composable
 internal fun App(
+    state: AppState?,
+    controller: PlaybackController?,
+    television: Boolean,
+) {
+    val language = state?.preferences?.language
+    // Avant tout texte. Sans état, les réglages ne sont pas encore connus : rien n'est changé.
+    if (language != null) ApplyLanguage(language)
+    CompositionLocalProvider(LocalLanguage provides (language ?: AppLanguage.SYSTEM)) {
+        Content(state, controller, television)
+    }
+}
+
+@Composable
+private fun Content(
     state: AppState?,
     controller: PlaybackController?,
     television: Boolean,
@@ -127,6 +148,9 @@ private fun CurrentScreen(
         is Screen.LocalPlaylist -> LocalPlaylistScreen(state, screen, controller)
         is Screen.ConfirmDeletion -> ConfirmDeletionScreen(state, screen)
         Screen.ConfirmHistoryClearing -> ConfirmHistoryClearingScreen(state)
+        Screen.Settings -> SettingsScreen(state)
+        Screen.Licences -> LicencesScreen(state)
+        is Screen.LicenceText -> LicenceTextScreen(state, screen.component)
     }
 }
 
