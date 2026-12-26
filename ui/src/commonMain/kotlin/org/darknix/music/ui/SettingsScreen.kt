@@ -9,6 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.darknix.music.domaine.APP_AUTHOR
@@ -64,11 +66,18 @@ internal fun SettingsScreen(state: AppState) {
             Button(
                 stringResource(Res.string.licences),
                 state::openLicences,
-                Modifier.rememberedFocus("licences"),
+                Modifier.rememberedFocus("licences").endOfRow(),
             )
         }
     }
 }
+
+/**
+ * Au bout d'une ligne, Droite ne fait rien : sans cela, le curseur saute au bouton le plus à droite d'une
+ * autre ligne.
+ */
+private fun Modifier.endOfRow(isLast: Boolean = true): Modifier =
+    if (isLast) focusProperties { right = FocusRequester.Cancel } else this
 
 /** La langue en cours prend le focus à l'ouverture de l'écran. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -90,7 +99,9 @@ private fun LanguageChoice(preferences: Preferences) {
             Button(
                 stringResource(name),
                 { preferences.chooseLanguage(language) },
-                Modifier.rememberedFocus("language:${language.name}", isDefault = selected),
+                Modifier
+                    .rememberedFocus("language:${language.name}", isDefault = selected)
+                    .endOfRow(language == AppLanguage.entries.last()),
                 selected = selected,
             )
         }
@@ -114,7 +125,9 @@ private fun QualityChoice(preferences: Preferences) {
             Button(
                 stringResource(name),
                 { preferences.chooseQuality(quality) },
-                Modifier.rememberedFocus("quality:${quality.name}"),
+                Modifier
+                    .rememberedFocus("quality:${quality.name}")
+                    .endOfRow(quality == StreamQuality.entries.last()),
                 selected = quality == preferences.quality,
             )
         }
@@ -136,7 +149,7 @@ private fun UpdateChoice(state: AppState) {
             Button(
                 stringResource(if (enabled) Res.string.updates_on else Res.string.updates_off),
                 { state.updates.enable(enabled) },
-                Modifier.rememberedFocus("updates:$enabled"),
+                Modifier.rememberedFocus("updates:$enabled").endOfRow(!enabled),
                 selected = enabled == state.preferences.checkForUpdates,
             )
         }
