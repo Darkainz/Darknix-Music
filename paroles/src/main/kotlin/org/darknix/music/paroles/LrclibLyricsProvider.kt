@@ -23,9 +23,11 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import okhttp3.Interceptor
+import org.darknix.music.domaine.APP_VERSION
 import org.darknix.music.domaine.Lyrics
 import org.darknix.music.domaine.MusicError
 import org.darknix.music.domaine.Outcome
+import org.darknix.music.domaine.PROJECT_URL
 import org.darknix.music.domaine.Track
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -169,8 +171,8 @@ private class Answer(
 
 private const val BASE_URL = "https://lrclib.net"
 
-/** LRCLIB demande que l'application se nomme. Rien sur l'appareil ni sur la personne. */
-private const val USER_AGENT = "DarknixMusic/0.1.0"
+/** LRCLIB demande le nom, la version et la page de l'application. Rien sur l'appareil ni sur la personne. */
+private const val USER_AGENT = "DarknixMusic/$APP_VERSION ($PROJECT_URL)"
 
 private const val TIMEOUT_SECONDS = 15L
 private const val DEFAULT_WAIT_SECONDS = 60L

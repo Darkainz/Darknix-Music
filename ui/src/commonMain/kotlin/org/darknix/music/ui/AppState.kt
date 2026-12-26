@@ -32,11 +32,12 @@ import org.darknix.music.domaine.PlaylistPage
 import org.darknix.music.domaine.Track
 import org.darknix.music.paroles.LyricsProvider
 import org.darknix.music.source.MusicSource
+import org.darknix.music.source.ReleaseSource
 
 internal enum class ResultsTab { TRACKS, ALBUMS, ARTISTS, PLAYLISTS }
 
 /** Les rubriques du menu latéral de la télé ; la recherche est l'accueil. */
-internal enum class Section { SEARCH, FAVORITES, RECENTS, PLAYLISTS }
+internal enum class Section { SEARCH, FAVORITES, RECENTS, PLAYLISTS, SETTINGS }
 
 internal sealed interface Screen {
     data object Home : Screen
@@ -99,11 +100,23 @@ internal sealed interface Screen {
     ) : Screen
 
     data object ConfirmHistoryClearing : Screen
+
+    data object Settings : Screen
+
+    data object Licences : Screen
+
+    class LicenceText(
+        val component: Component,
+    ) : Screen
 }
 
 /** Sans fournisseur, rien n'est demandé à personne. */
 private object NoLyrics : LyricsProvider {
     override suspend fun find(track: Track): Outcome<Lyrics?> = Outcome.Success(null)
+}
+
+private object NoReleases : ReleaseSource {
+    override suspend fun latestTag(): Outcome<String?> = Outcome.Success(null)
 }
 
 /** Un écran empilé, avec ce qu'il faut retrouver au retour. */
@@ -126,12 +139,19 @@ class AppState(
     internal val library: StateFlow<LibraryState> = MutableStateFlow(LibraryState.Unavailable(newer = false)),
     lyricsProvider: LyricsProvider = NoLyrics,
     phoneKeyboard: PhoneKeyboard? = null,
+    internal val preferences: Preferences = Preferences(MemorySettingsStore()),
+    releases: ReleaseSource = NoReleases,
 ) {
     private var nextId = 0
     private val stack = mutableStateListOf(entry(Screen.Home, childScope()))
     internal val artworks = ArtworkCache(source)
     internal val lyrics = LyricsHolder(lyricsProvider, childScope())
     internal val phone = PhoneEntry(phoneKeyboard, childScope(), ::searchFromPhone)
+    internal val updates = UpdateCheck(releases, preferences, childScope())
+
+    init {
+        updates.run()
+    }
 
     /** Les paroles à la place de la file, sur « En cours ». */
     internal var showLyrics by mutableStateOf(false)
@@ -156,6 +176,7 @@ class AppState(
                     is Screen.Favorites -> Section.FAVORITES
                     is Screen.Recents -> Section.RECENTS
                     is Screen.Playlists, is Screen.LocalPlaylist -> Section.PLAYLISTS
+                    Screen.Settings, Screen.Licences, is Screen.LicenceText -> Section.SETTINGS
                     else -> null
                 }
             } ?: Section.SEARCH
@@ -179,6 +200,7 @@ class AppState(
             Section.FAVORITES -> openFavorites()
             Section.RECENTS -> openRecents()
             Section.PLAYLISTS -> openPlaylists()
+            Section.SETTINGS -> openSettings()
         }
     }
 
@@ -189,6 +211,7 @@ class AppState(
             Section.RECENTS -> this is Screen.Recents
             // Avec un titre à ajouter, l'écran sert à choisir : ce n'est pas la rubrique.
             Section.PLAYLISTS -> this is Screen.Playlists && adding == null
+            Section.SETTINGS -> this == Screen.Settings
         }
 
     /** Faux sur l'accueil : le retour appartient alors au système. */
@@ -216,7 +239,11 @@ class AppState(
     }
 
     /** Premier ou arrière-plan : la page de saisie par téléphone ne reste pas ouverte hors de vue. */
-    fun setForeground(foreground: Boolean) = phone.setForeground(foreground)
+    fun setForeground(foreground: Boolean) {
+        phone.setForeground(foreground)
+        // Une télé peut garder l'application ouverte des jours : le retour est l'occasion de redemander.
+        if (foreground) updates.run()
+    }
 
     private fun searchFromPhone(text: String) {
         // Un autre écran a pu s'ouvrir avant que celui de la recherche ne soit retiré.
@@ -266,6 +293,12 @@ class AppState(
             Screen.LocalPlaylist(playlist, libraryList(scope) { it.playlistTracks(playlist.id) })
         }
     }
+
+    internal fun openSettings() = openList { Screen.Settings }
+
+    internal fun openLicences() = openList { Screen.Licences }
+
+    internal fun openLicence(component: Component) = openList { Screen.LicenceText(component) }
 
     internal fun askToDelete(playlist: Playlist) = openList { Screen.ConfirmDeletion(playlist) }
 

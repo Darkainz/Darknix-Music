@@ -88,6 +88,25 @@ class TvNavigationTest {
         }
 
     @Test
+    fun theSettingsSectionKeepsItsScreenAndCoversTheLicences() =
+        runTest {
+            val state = app()
+            state.openSection(Section.SETTINGS)
+            val settings = state.current
+            assertIs<Screen.Settings>(settings.screen)
+
+            state.openLicences()
+            assertEquals(Section.SETTINGS, state.section)
+            state.openLicence(components.first())
+            assertEquals(Section.SETTINGS, state.section)
+
+            state.openSection(Section.SETTINGS)
+            assertSame(settings, state.current)
+            state.back()
+            assertFalse(state.canGoBack)
+        }
+
+    @Test
     fun theQueueOpensOnTheCurrentTrackUnlessARowAwaitsTheFocus() {
         assertEquals(7, queueStartIndex(savedFocus = null, currentIndex = 7))
         assertEquals(7, queueStartIndex(savedFocus = "playPause", currentIndex = 7))

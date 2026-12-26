@@ -17,7 +17,9 @@ import org.darknix.music.domaine.StreamInfo
 import org.darknix.music.domaine.Track
 import java.io.IOException
 import java.net.InetSocketAddress
+import java.util.Locale
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
@@ -40,6 +42,9 @@ private class FakeYouTube(
     var searches = 0
     val clientVersions = mutableSetOf<String>()
 
+    /** Les corps des demandes de lecture et de recherche, pour la langue et la région envoyées. */
+    val bodies = mutableListOf<String>()
+
     @Synchronized
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -50,6 +55,7 @@ private class FakeYouTube(
                 response(chain, "text/html", PAGE)
             }
             "/youtubei/v1/player" -> {
+                bodies += body
                 val id = checkNotNull(VIDEO_ID.find(body)).groupValues[1]
                 players += id
                 CLIENT_VERSION.find(body)?.let { clientVersions += it.groupValues[1] }
@@ -59,6 +65,7 @@ private class FakeYouTube(
                 response(chain, "application/json", player(id, answer))
             }
             "/youtubei/v1/search" -> {
+                bodies += body
                 searches++
                 response(chain, "application/json", SEARCH)
             }
@@ -99,7 +106,10 @@ private class FakeYouTube(
                 ""","streamingData":{"expiresInSeconds":"21540","adaptiveFormats":[{"itag":251,
                 "url":"https://rr1.googlevideo.com/videoplayback?id=1","mimeType":"audio/webm; codecs=\"opus\"",
                 "bitrate":130000,"contentLength":"1000","audioQuality":"AUDIO_QUALITY_MEDIUM",
-                "audioSampleRate":"48000","quality":"tiny"}]}"""
+                "audioSampleRate":"48000","quality":"tiny"},{"itag":139,
+                "url":"https://rr1.googlevideo.com/videoplayback?id=small","mimeType":"audio/mp4; codecs=\"mp4a.40.5\"",
+                "bitrate":49000,"contentLength":"400","audioQuality":"AUDIO_QUALITY_LOW",
+                "audioSampleRate":"22050","quality":"tiny"}]}"""
             }
         return """{"playabilityStatus":{"status":"$status"},"videoDetails":{"videoId":"$id"}$streaming}"""
     }
@@ -118,12 +128,18 @@ private class FakeYouTube(
     }
 }
 
+private fun source(
+    youtube: FakeYouTube,
+    quality: () -> StreamQuality = { StreamQuality.HIGH },
+    locale: Locale = Locale.US,
+) = YouTubeMusicSource(quality, org.darknix.music.domaine.Diagnostics.NONE, locale, youtube)
+
 class ExtractionRequestsTest {
     private fun stream(
         youtube: FakeYouTube,
         wanted: Track = track,
     ): Outcome<StreamInfo> =
-        YouTubeMusicSource(StreamQuality.HIGH, org.darknix.music.domaine.Diagnostics.NONE, youtube).use {
+        source(youtube).use {
             runBlocking { it.stream(wanted) }
         }
 
@@ -219,7 +235,7 @@ class ExtractionRequestsTest {
     fun aRejectedRequestDropsTheStoredPage() {
         val youtube = FakeYouTube(badPages = 1) { _, _ -> Answer.PLAYABLE }
 
-        YouTubeMusicSource(StreamQuality.HIGH, org.darknix.music.domaine.Diagnostics.NONE, youtube).use {
+        source(youtube).use {
             runBlocking {
                 assertEquals(Outcome.Failure(MusicError.SOURCE_FAILURE), it.stream(track))
                 assertIs<Outcome.Success<StreamInfo>>(it.stream(track))
@@ -230,6 +246,41 @@ class ExtractionRequestsTest {
         // Une page neuve après le rejet, puis de nouveau gardée.
         assertEquals(2, youtube.pages)
         assertEquals(0, youtube.searches)
+    }
+
+    @Test
+    fun aQualityChangeAppliesFromTheNextLoad() {
+        var quality = StreamQuality.HIGH
+        source(FakeYouTube { _, _ -> Answer.PLAYABLE }, { quality }).use {
+            runBlocking {
+                suspend fun url() = assertIs<Outcome.Success<StreamInfo>>(it.stream(track)).value.url
+
+                assertContains(url(), "id=1")
+                quality = StreamQuality.LOW
+                assertContains(url(), "id=small")
+            }
+        }
+    }
+
+    @Test
+    fun youTubeGetsTheSystemLanguageWhateverTheInterfaceUses() {
+        val before = Locale.getDefault()
+        // La langue choisie dans l'application, qui remplace celle par défaut du processus.
+        Locale.setDefault(Locale.JAPAN)
+        try {
+            val youtube = FakeYouTube { id, _ -> if (id == WANTED) Answer.REFUSED else Answer.PLAYABLE }
+
+            source(youtube, locale = Locale.CANADA_FRENCH).use { runBlocking { it.stream(track) } }
+
+            // Demandes de lecture et recherche de remplacement comprises.
+            assertEquals(1, youtube.searches)
+            youtube.bodies.forEach {
+                assertContains(it, "\"hl\":\"fr-CA\"")
+                assertContains(it, "\"gl\":\"CA\"")
+            }
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 
     @Test

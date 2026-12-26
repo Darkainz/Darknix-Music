@@ -10,6 +10,7 @@ import org.darknix.music.domaine.Playlist
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -79,6 +80,23 @@ class NavigationTest {
             assertSame(results, state.current)
             assertEquals("b", (results.screen as Screen.Results).search.query)
             state.back()
+            assertFalse(state.canGoBack)
+        }
+
+    @Test
+    fun licencesAreReachedThroughSettingsAndBackStepsOut() =
+        runTest {
+            val state = AppState(FakeSource(), backgroundScope)
+            state.openSettings()
+            state.openLicences()
+            val component = components.first()
+            state.openLicence(component)
+            assertSame(component, (state.current.screen as Screen.LicenceText).component)
+            assertTrue(state.back())
+            assertIs<Screen.Licences>(state.current.screen)
+            assertTrue(state.back())
+            assertIs<Screen.Settings>(state.current.screen)
+            assertTrue(state.back())
             assertFalse(state.canGoBack)
         }
 

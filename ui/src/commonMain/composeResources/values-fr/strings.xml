@@ -80,4 +80,26 @@
     <string name="phone_page_send">Envoyer</string>
     <string name="phone_page_sent">Envoyé. Regardez la télé.</string>
     <string name="phone_page_refused">Texte refusé : tapez de 1 à 200 caractères.</string>
+    <string name="settings">Réglages</string>
+    <string name="about">À propos</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_author">Auteur : %1$s</string>
+    <string name="about_licence">Licence : GPL 3.0</string>
+    <string name="about_source">Code source :</string>
+    <string name="about_unofficial">Ce n’est pas un produit officiel de YouTube. L’application utilise YouTube Music hors de ses conditions d’utilisation et peut cesser de fonctionner à tout moment.</string>
+    <string name="licences">Licences</string>
+    <string name="licence_missing">Le texte complet de cette licence n’est pas inclus dans l’application.</string>
+    <string name="language">Langue</string>
+    <string name="language_system">Système</string>
+    <string name="language_english">English</string>
+    <string name="language_french">Français</string>
+    <string name="audio_quality">Qualité audio</string>
+    <string name="quality_high">Haute</string>
+    <string name="quality_data_saver">Économie de données</string>
+    <string name="quality_next_load">S’applique à partir du prochain titre chargé.</string>
+    <string name="updates">Mises à jour</string>
+    <string name="updates_on">Vérifier automatiquement</string>
+    <string name="updates_off">Désactivé</string>
+    <string name="updates_note">Interroge GitHub une fois par jour au plus. Rien n’est téléchargé ni installé.</string>
+    <string name="update_available">Nouvelle version disponible : %1$s</string>
 </resources>

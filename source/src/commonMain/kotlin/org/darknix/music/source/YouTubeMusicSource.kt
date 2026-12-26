@@ -12,6 +12,7 @@ import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.models.YouTubeLocale
 import com.metrolist.innertubex.pages.ItemsPage
 import com.metrolist.innertubex.pages.PageContinuation
 import com.metrolist.innertubex.pages.SearchFilter
@@ -57,6 +58,7 @@ import org.darknix.music.domaine.SearchResults
 import org.darknix.music.domaine.StreamInfo
 import org.darknix.music.domaine.Track
 import org.darknix.music.domaine.diagnosticType
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -74,16 +76,23 @@ enum class StreamQuality {
  * Les exceptions de la bibliothèque ne sortent pas d'ici : leurs messages peuvent contenir l'URL signée.
  */
 class YouTubeMusicSource internal constructor(
-    private val quality: StreamQuality,
+    /** Relue à chaque chargement : un changement de réglage vaut à partir du titre suivant. */
+    private val quality: () -> StreamQuality,
     private val diagnostics: Diagnostics,
+    systemLocale: Locale,
     /** Réservé aux tests : répond à la place du réseau. */
     interceptor: Interceptor?,
 ) : MusicSource,
     AutoCloseable {
+    /**
+     * [systemLocale] est la langue et la région envoyées à YouTube : celles de l'appareil, et non la langue
+     * choisie pour l'interface, qui remplace la locale par défaut du processus.
+     */
     constructor(
-        quality: StreamQuality = StreamQuality.HIGH,
+        systemLocale: Locale,
+        quality: () -> StreamQuality = { StreamQuality.HIGH },
         diagnostics: Diagnostics = Diagnostics.NONE,
-    ) : this(quality, diagnostics, null)
+    ) : this(quality, diagnostics, systemLocale, null)
 
     private val httpClient = httpClient(interceptor)
 
@@ -91,7 +100,11 @@ class YouTubeMusicSource internal constructor(
     private val extractionClient = extractionHttpClient(interceptor)
     private val libraryDiagnostics = LibraryDiagnostics(diagnostics)
     private val libraryLogger = if (diagnostics.isEnabled) libraryDiagnostics else InnerTubeLogger.NONE
-    private val innerTube = InnerTube(httpClient = httpClient, logger = libraryLogger)
+    private val innerTube =
+        InnerTube(httpClient = httpClient, logger = libraryLogger).also {
+            // Sinon la bibliothèque prend la locale par défaut du moment.
+            it.locale = YouTubeLocale(gl = systemLocale.country, hl = systemLocale.toLanguageTag())
+        }
     private val extractionTube =
         InnerTube(httpClient = extractionClient, logger = libraryLogger).also { it.locale = innerTube.locale }
     private val configStore =
@@ -152,7 +165,7 @@ class YouTubeMusicSource internal constructor(
                         hints =
                             ContentHints(wantVideo = false, playbackClientOverrideId = STREAM_CLIENT)
                                 .withStreamCapabilities(allowHls = false, allowSabr = false),
-                        audioQuality = quality.toLibrary(),
+                        audioQuality = quality().toLibrary(),
                     )
                 }
             } catch (e: CancellationException) {

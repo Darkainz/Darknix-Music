@@ -7,6 +7,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.darknix.music.domaine.APP_VERSION
 import org.darknix.music.domaine.Album
 import org.darknix.music.domaine.Artist
 import org.darknix.music.domaine.LyricLine
@@ -99,7 +100,10 @@ class LrclibLyricsProviderTest {
             assertEquals("Le Groupe", request.url.queryParameter("artist_name"))
             assertEquals("L'album", request.url.queryParameter("album_name"))
             assertEquals("200", request.url.queryParameter("duration"))
-            assertEquals("DarknixMusic/0.1.0", request.header("User-Agent"))
+            assertEquals(
+                "DarknixMusic/$APP_VERSION (https://github.com/Darkainz/Darknix-Music)",
+                request.header("User-Agent"),
+            )
         }
 
     @Test
