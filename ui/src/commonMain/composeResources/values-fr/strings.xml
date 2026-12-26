@@ -30,6 +30,8 @@
     <string name="next">Suivant</string>
     <string name="back_10">Reculer de 10 s</string>
     <string name="forward_10">Avancer de 10 s</string>
+    <string name="back_10_short">−10 s</string>
+    <string name="forward_10_short">+10 s</string>
     <string name="seek_bar">Position dans le titre</string>
     <string name="status_idle">À l’arrêt</string>
     <string name="status_loading">Chargement…</string>
@@ -69,4 +71,13 @@
     <string name="library_newer">Votre bibliothèque vient d’une version plus récente de l’application. Mettez-la à jour pour la retrouver.</string>
     <string name="library_failed">Impossible de lire la bibliothèque.</string>
     <string name="library_write_failed">La modification n’a pas pu être enregistrée.</string>
+    <string name="phone_scan">Tapez depuis votre téléphone : scannez ce code.</string>
+    <string name="phone_if_scan_fails">Si le scan échoue, ouvrez :</string>
+    <string name="phone_same_network">Le téléphone doit être sur le même réseau que la télé.</string>
+    <string name="phone_no_network">Pas de réseau local : tapez avec la télécommande.</string>
+    <string name="phone_page_language">fr</string>
+    <string name="phone_page_label">Rechercher sur la télé</string>
+    <string name="phone_page_send">Envoyer</string>
+    <string name="phone_page_sent">Envoyé. Regardez la télé.</string>
+    <string name="phone_page_refused">Texte refusé : tapez de 1 à 200 caractères.</string>
 </resources>

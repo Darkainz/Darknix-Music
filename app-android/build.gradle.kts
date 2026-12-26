@@ -33,6 +33,7 @@ dependencies {
     implementation(project(":bibliotheque"))
     implementation(project(":lecteur"))
     implementation(project(":paroles"))
+    implementation(project(":saisie-tv"))
     implementation(project(":source"))
     implementation(libs.coroutines.android)
     implementation(libs.media3.session)

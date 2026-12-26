@@ -30,6 +30,8 @@
     <string name="next">Next</string>
     <string name="back_10">Back 10 s</string>
     <string name="forward_10">Forward 10 s</string>
+    <string name="back_10_short">−10 s</string>
+    <string name="forward_10_short">+10 s</string>
     <string name="seek_bar">Position in the track</string>
     <string name="status_idle">Stopped</string>
     <string name="status_loading">Loading…</string>
@@ -69,4 +71,13 @@
     <string name="library_newer">Your library was saved by a newer version of the app. Update it to see your library.</string>
     <string name="library_failed">The library could not be read.</string>
     <string name="library_write_failed">The change could not be saved.</string>
+    <string name="phone_scan">Type from your phone: scan this code.</string>
+    <string name="phone_if_scan_fails">If the scan fails, open:</string>
+    <string name="phone_same_network">The phone must be on the same network as the TV.</string>
+    <string name="phone_no_network">No local network: type with the TV remote.</string>
+    <string name="phone_page_language">en</string>
+    <string name="phone_page_label">Search on the TV</string>
+    <string name="phone_page_send">Send</string>
+    <string name="phone_page_sent">Sent. Look at the TV.</string>
+    <string name="phone_page_refused">Text refused: type 1 to 200 characters.</string>
 </resources>

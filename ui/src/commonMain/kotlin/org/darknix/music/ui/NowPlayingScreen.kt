@@ -2,6 +2,7 @@ package org.darknix.music.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -19,9 +20,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +40,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -57,7 +64,9 @@ import org.darknix.music.ui.resources.Res
 import org.darknix.music.ui.resources.add_to_favorites
 import org.darknix.music.ui.resources.add_to_playlist
 import org.darknix.music.ui.resources.back_10
+import org.darknix.music.ui.resources.back_10_short
 import org.darknix.music.ui.resources.forward_10
+import org.darknix.music.ui.resources.forward_10_short
 import org.darknix.music.ui.resources.lyrics
 import org.darknix.music.ui.resources.next
 import org.darknix.music.ui.resources.nothing_playing
@@ -73,9 +82,13 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val SEEK_STEP = 10.seconds
+private const val QUEUE_ROW = "queue:"
 private val LYRICS_HEIGHT = 320.dp
 
-/** En large : lecteur à gauche, file à droite. Sinon, tout défile dans une seule colonne. */
+/**
+ * En large : lecteur à gauche, file à droite. Sinon, tout défile dans une seule colonne. La télé a sa
+ * propre disposition ([TvNowPlaying]).
+ */
 @Composable
 internal fun NowPlayingScreen(
     state: AppState,
@@ -84,10 +97,14 @@ internal fun NowPlayingScreen(
 ) {
     val playback by controller.state.collectAsState()
     if (state.showLyrics) FollowLyrics(state, playback)
+    val television = LocalTelevision.current
     Column(Modifier.fillMaxSize()) {
-        Header(state, stringResource(Res.string.now_playing))
+        // Sur la télé, la télécommande a sa touche « Retour » : la hauteur va au lecteur.
+        if (!television || playback.queue.current == null) Header(state, stringResource(Res.string.now_playing))
         if (playback.queue.current == null) {
             Message(stringResource(Res.string.nothing_playing))
+        } else if (television) {
+            TvNowPlaying(state, playback, controller)
         } else if (wide) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 Column(
@@ -130,6 +147,7 @@ internal fun NowPlayingScreen(
 private fun LazyListScope.queue(
     playback: PlaybackState,
     controller: PlaybackController,
+    currentModifier: Modifier = Modifier,
 ) {
     itemsIndexed(playback.queue.tracks, key = { index, track -> "$index:${track.id}" }) { index, track ->
         ListRow(
@@ -139,7 +157,9 @@ private fun LazyListScope.queue(
             trailing = track.duration?.format().orEmpty(),
             highlighted = index == playback.queue.currentIndex,
             onClick = { controller.playAll(playback.queue.tracks, index) },
-            modifier = Modifier.rememberedFocus("queue:$index"),
+            modifier =
+                (if (index == playback.queue.currentIndex) currentModifier else Modifier)
+                    .rememberedFocus("$QUEUE_ROW$index"),
         )
     }
 }
@@ -147,7 +167,11 @@ private fun LazyListScope.queue(
 /** Le choix entre la file d'attente et les paroles. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PanelTabs(state: AppState) {
+private fun PanelTabs(
+    state: AppState,
+    queueModifier: Modifier = Modifier,
+    lyricsModifier: Modifier = Modifier,
+) {
     FlowRow(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -156,13 +180,13 @@ private fun PanelTabs(state: AppState) {
         Button(
             stringResource(Res.string.queue),
             { state.showLyrics = false },
-            Modifier.rememberedFocus("tabQueue"),
+            queueModifier.rememberedFocus("tabQueue"),
             selected = !state.showLyrics,
         )
         Button(
             stringResource(Res.string.lyrics),
             { state.showLyrics = true },
-            Modifier.rememberedFocus(LYRICS_TAB_KEY),
+            lyricsModifier.rememberedFocus(LYRICS_TAB_KEY),
             selected = state.showLyrics,
         )
     }
@@ -222,12 +246,152 @@ private fun Player(
     }
 }
 
+/** La file s'ouvre sur le titre en cours, sauf si une autre de ses lignes attend le focus. */
+internal fun queueStartIndex(
+    savedFocus: String?,
+    currentIndex: Int?,
+): Int =
+    savedFocus
+        ?.takeIf { it.startsWith(QUEUE_ROW) }
+        ?.removePrefix(QUEUE_ROW)
+        ?.toIntOrNull()
+        ?: currentIndex?.coerceAtLeast(0)
+        ?: 0
+
+/**
+ * La télé : lecteur à gauche sans rien à faire défiler, file ou paroles à droite. Depuis les commandes,
+ * « Haut » mène à la barre de position puis à l'onglet « Paroles ».
+ */
+@Composable
+private fun TvNowPlaying(
+    state: AppState,
+    playback: PlaybackState,
+    controller: PlaybackController,
+) {
+    val queueTab = remember { FocusRequester() }
+    val lyricsTab = remember { FocusRequester() }
+    // Sinon « Droite », au bout d'une rangée du lecteur, remonterait au bouton « +10 s ».
+    val rightToTabs = Modifier.focusProperties { right = if (state.showLyrics) lyricsTab else queueTab }
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+            val upToTabs = Modifier.focusProperties { up = lyricsTab }
+            TvPlayer(state, playback, controller, upToTabs, rightToTabs)
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                // Venu du lecteur, le focus va à l'onglet choisi et non à la ligne d'en face.
+                .focusProperties {
+                    onEnter = {
+                        if (requestedFocusDirection == FocusDirection.Right) {
+                            (if (state.showLyrics) lyricsTab else queueTab).requestFocus()
+                        }
+                    }
+                }.focusGroup(),
+        ) {
+            PanelTabs(state, Modifier.focusRequester(queueTab), Modifier.focusRequester(lyricsTab))
+            val panel = Modifier.weight(1f).fillMaxWidth()
+            if (state.showLyrics) {
+                LyricsPanel(state, playback, panel)
+            } else {
+                TvQueue(playback, controller, panel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvQueue(
+    playback: PlaybackState,
+    controller: PlaybackController,
+    modifier: Modifier,
+) {
+    val memory = LocalFocusMemory.current
+    val list = remember { LazyListState(queueStartIndex(memory.saved, playback.queue.currentIndex)) }
+    val currentRow = remember { FocusRequester() }
+    val currentIndex by rememberUpdatedState(playback.queue.currentIndex)
+    LazyColumn(
+        // Descendre depuis les onglets mène au titre en cours, s'il est à l'écran.
+        modifier
+            .focusProperties {
+                onEnter = {
+                    val shown = list.layoutInfo.visibleItemsInfo.any { it.index == currentIndex }
+                    if (requestedFocusDirection == FocusDirection.Down && shown) currentRow.requestFocus()
+                }
+            }.focusGroup(),
+        state = list,
+    ) { queue(playback, controller, Modifier.focusRequester(currentRow)) }
+}
+
+/** Pochette à côté du titre et barre de position entre les sauts : tout tient sans défiler. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TvPlayer(
+    state: AppState,
+    playback: PlaybackState,
+    controller: PlaybackController,
+    upToTabs: Modifier,
+    rightToTabs: Modifier,
+) {
+    val track = playback.queue.current ?: return
+    Column(
+        Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Artwork(track.artworkUrl, Modifier.size(120.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Label(track.title, style = Type.heading, maxLines = 2)
+                Label(track.artistNames(), style = Type.detail)
+                val error = playback.error
+                Label(
+                    stringResource(error?.label() ?: playback.status.label()),
+                    style = Type.detail,
+                    color = if (error == null) Palette.textDim else Palette.error,
+                    maxLines = 2,
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Button(
+                stringResource(Res.string.back_10_short),
+                { controller.seekTo((playback.position - SEEK_STEP).coerceAtLeast(Duration.ZERO)) },
+                upToTabs.rememberedFocus("back10"),
+            )
+            Box(Modifier.weight(1f).padding(top = 8.dp)) { SeekBar(playback, controller, upToTabs) }
+            Button(
+                stringResource(Res.string.forward_10_short),
+                { controller.seekTo(playback.position + SEEK_STEP) },
+                upToTabs.then(rightToTabs).rememberedFocus("forward10"),
+            )
+        }
+        val paused = playback.status != PlaybackStatus.PLAYING && playback.status != PlaybackStatus.LOADING
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(stringResource(Res.string.previous), controller::previous, Modifier.rememberedFocus("previous"))
+            Button(
+                stringResource(if (paused) Res.string.resume else Res.string.pause),
+                { if (paused) controller.resume() else controller.pause() },
+                Modifier.rememberedFocus("playPause", isDefault = true),
+            )
+            Button(stringResource(Res.string.next), controller::next, rightToTabs.rememberedFocus("next"))
+        }
+        LibraryButtons(state, track, rightToTabs)
+    }
+}
+
 /** Favori et ajout à une playlist ; rien tant que la bibliothèque ne peut pas servir. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LibraryButtons(
     state: AppState,
     track: Track,
+    lastModifier: Modifier = Modifier,
 ) {
     val favorites by remember(state) { state.favoriteIds() }.collectAsState(null)
     val known = favorites ?: return
@@ -244,7 +408,7 @@ private fun LibraryButtons(
         Button(
             stringResource(Res.string.add_to_playlist),
             { state.openPlaylists(adding = track) },
-            Modifier.rememberedFocus("addToPlaylist"),
+            lastModifier.rememberedFocus("addToPlaylist"),
         )
     }
 }
@@ -254,6 +418,7 @@ private fun LibraryButtons(
 private fun SeekBar(
     playback: PlaybackState,
     controller: PlaybackController,
+    modifier: Modifier = Modifier,
 ) {
     val duration = playback.duration?.takeIf { it > Duration.ZERO }
     // Position visée, affichée le temps que le lecteur la rejoigne ; les appuis répétés s'y cumulent.
@@ -283,7 +448,7 @@ private fun SeekBar(
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         Box(
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .height(32.dp)
                 .border(3.dp, if (focused) Palette.focus else Color.Transparent, RoundedCornerShape(10.dp))

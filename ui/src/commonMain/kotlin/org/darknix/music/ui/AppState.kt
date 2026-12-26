@@ -35,6 +35,9 @@ import org.darknix.music.source.MusicSource
 
 internal enum class ResultsTab { TRACKS, ALBUMS, ARTISTS, PLAYLISTS }
 
+/** Les rubriques du menu latéral de la télé ; la recherche est l'accueil. */
+internal enum class Section { SEARCH, FAVORITES, RECENTS, PLAYLISTS }
+
 internal sealed interface Screen {
     data object Home : Screen
 
@@ -122,11 +125,13 @@ class AppState(
     private val parentScope: CoroutineScope,
     internal val library: StateFlow<LibraryState> = MutableStateFlow(LibraryState.Unavailable(newer = false)),
     lyricsProvider: LyricsProvider = NoLyrics,
+    phoneKeyboard: PhoneKeyboard? = null,
 ) {
     private var nextId = 0
     private val stack = mutableStateListOf(entry(Screen.Home, childScope()))
     internal val artworks = ArtworkCache(source)
     internal val lyrics = LyricsHolder(lyricsProvider, childScope())
+    internal val phone = PhoneEntry(phoneKeyboard, childScope(), ::searchFromPhone)
 
     /** Les paroles à la place de la file, sur « En cours ». */
     internal var showLyrics by mutableStateOf(false)
@@ -142,6 +147,49 @@ class AppState(
     internal val current: NavEntry get() = stack.last()
 
     val canGoBack: Boolean get() = stack.size > 1
+
+    /** La rubrique du menu dont relève l'écran courant. */
+    internal val section: Section
+        get() =
+            stack.asReversed().firstNotNullOfOrNull {
+                when (it.screen) {
+                    is Screen.Favorites -> Section.FAVORITES
+                    is Screen.Recents -> Section.RECENTS
+                    is Screen.Playlists, is Screen.LocalPlaylist -> Section.PLAYLISTS
+                    else -> null
+                }
+            } ?: Section.SEARCH
+
+    /**
+     * Choix dans le menu : la rubrique remplace les écrans empilés, pour que « Retour » ramène à
+     * l'accueil. Déjà ouverte, son écran est gardé.
+     */
+    internal fun openSection(section: Section) {
+        if (stack.getOrNull(1)?.screen?.isRootOf(section) == true) {
+            while (stack.size > 2) back()
+            return
+        }
+        if (section == Section.SEARCH && !canGoBack) {
+            current.focus.reset()
+            return
+        }
+        while (back()) {}
+        when (section) {
+            Section.SEARCH -> {}
+            Section.FAVORITES -> openFavorites()
+            Section.RECENTS -> openRecents()
+            Section.PLAYLISTS -> openPlaylists()
+        }
+    }
+
+    private fun Screen.isRootOf(section: Section) =
+        when (section) {
+            Section.SEARCH -> false
+            Section.FAVORITES -> this is Screen.Favorites
+            Section.RECENTS -> this is Screen.Recents
+            // Avec un titre à ajouter, l'écran sert à choisir : ce n'est pas la rubrique.
+            Section.PLAYLISTS -> this is Screen.Playlists && adding == null
+        }
 
     /** Faux sur l'accueil : le retour appartient alors au système. */
     fun back(): Boolean {
@@ -165,6 +213,17 @@ class AppState(
             holder.submit(queryText)
             push(Screen.Results(holder), scope)
         }
+    }
+
+    /** Premier ou arrière-plan : la page de saisie par téléphone ne reste pas ouverte hors de vue. */
+    fun setForeground(foreground: Boolean) = phone.setForeground(foreground)
+
+    private fun searchFromPhone(text: String) {
+        // Un autre écran a pu s'ouvrir avant que celui de la recherche ne soit retiré.
+        if (current.screen != Screen.Home) return
+        queryText = text
+        search()
+        if (current.screen != Screen.Home) phone.hide()
     }
 
     internal fun open(playlist: Playlist) {

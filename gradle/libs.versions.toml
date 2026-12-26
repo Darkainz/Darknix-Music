@@ -10,6 +10,8 @@ ktor = "3.6.2"
 media3 = "1.11.2"
 vlcj = "4.12.1"
 sqldelight = "2.4.1"
+qrcodegen = "1.8.0"
+zxing = "3.6.0"
 ktlintPlugin = "14.2.0"
 compileSdk = "37"
 minSdk = "26"
@@ -37,6 +39,8 @@ vlcj = { module = "uk.co.caprica:vlcj", version.ref = "vlcj" }
 sqldelight-android-driver = { module = "app.cash.sqldelight:android-driver", version.ref = "sqldelight" }
 sqldelight-jvm-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+qrcodegen = { module = "io.nayuki:qrcodegen", version.ref = "qrcodegen" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
