@@ -4,7 +4,7 @@ import kotlinx.coroutines.test.runTest
 import org.darknix.music.ui.resources.Res
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LicencesTest {
@@ -19,6 +19,17 @@ class LicencesTest {
                     Licence.BSD_2_ZENTUS to "David Crawshaw",
                     Licence.MPL_2 to "Mozilla Public License Version 2.0",
                     Licence.UNICODE_3 to "UNICODE LICENSE V3",
+                    Licence.MIT_NAYUKI to "Project Nayuki. (MIT License)",
+                    Licence.BSD_3_SKIA to "Copyright (c) 2011 Google Inc.",
+                    Licence.BSD_3_WEBP to "Copyright (c) 2010, Google Inc.",
+                    Licence.LIBPNG to "PNG Reference Library License version 2",
+                    Licence.ZLIB to "Jean-loup Gailly and Mark Adler",
+                    Licence.LIBJPEG_TURBO to "libjpeg-turbo Licenses",
+                    Licence.MIT_HARFBUZZ to "HarfBuzz is licensed under",
+                    Licence.MIT_EXPAT to "Expat maintainers",
+                    Licence.MIT_LIBFFI to "libffi - Copyright (c)",
+                    Licence.MIT_D3D12MA to "Advanced Micro Devices, Inc.",
+                    Licence.GPL_2_CLASSPATH to "\"CLASSPATH\" EXCEPTION TO THE GPL",
                 )
             assertEquals(Licence.entries.filter { it.file != null }.toSet(), titles.keys)
             titles.forEach { (licence, title) ->
@@ -36,11 +47,43 @@ class LicencesTest {
     }
 
     @Test
-    fun theQrGeneratorDoesNotShowAnotherProjectsCopyright() {
-        // La notice de Project Nayuki n'est pas livrée : mieux vaut le dire que montrer celle de SLF4J.
-        val qr = components.single { "Nayuki" in it.name }
-        assertEquals("MIT", qr.licence.label)
-        assertNull(qr.licence.file)
+    fun theQrGeneratorShowsItsOwnNotice() =
+        runTest {
+            val qr = components.single { "Nayuki" in it.name }
+            assertEquals("MIT", qr.licence.label)
+            val text = Res.readBytes(qr.licence.file!!).decodeToString()
+            assertTrue("Copyright © 2022 Project Nayuki" in text)
+            assertFalse("QOS.ch" in text)
+        }
+
+    @Test
+    fun whatTheWindowsPackageEmbedsIsListed() {
+        val windows = components.filter { it.platform == "Windows" }.map { it.name }
+        listOf(
+            "Skia",
+            "libpng",
+            "zlib",
+            "libjpeg-turbo",
+            "HarfBuzz",
+            "Expat",
+            "libwebp",
+            "Wuffs",
+            "SPIRV-Cross",
+            "D3D12 Memory Allocator",
+            "libffi",
+            "OpenJDK",
+        ).forEach { part -> assertTrue(windows.any { it.startsWith(part) }, part) }
+    }
+
+    @Test
+    fun theJpegAcknowledgementIsShown() {
+        val jpeg = components.single { it.name.startsWith("libjpeg-turbo") }
+        assertTrue("based in part on the work of the Independent JPEG Group" in jpeg.name)
+    }
+
+    @Test
+    fun noLicenceTextIsMissing() {
+        assertEquals(emptyList(), Licence.entries.filter { it.file == null })
     }
 
     @Test

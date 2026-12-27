@@ -9,10 +9,20 @@ internal enum class Licence(
     APACHE_2("Apache-2.0", "files/licences/apache-2.0.txt"),
     MIT("MIT", "files/licences/mit.txt"),
 
-    // La notice MIT porte le nom de son auteur : celle de SLF4J ne vaut que pour SLF4J.
-    MIT_NAYUKI("MIT", null),
+    // Les notices MIT et BSD portent le nom de leur auteur : chaque projet a son propre texte.
+    MIT_NAYUKI("MIT", "files/licences/mit-nayuki.txt"),
+    MIT_HARFBUZZ("MIT", "files/licences/mit-harfbuzz.txt"),
+    MIT_EXPAT("MIT", "files/licences/mit-expat.txt"),
+    MIT_LIBFFI("MIT", "files/licences/mit-libffi.txt"),
+
+    MIT_D3D12MA("MIT", "files/licences/mit-d3d12ma.txt"),
     BSD_2_ZENTUS("BSD-2-Clause", "files/licences/bsd-2-zentus.txt"),
-    BSD_3("BSD-3-Clause", null),
+    BSD_3_SKIA("BSD-3-Clause", "files/licences/bsd-3-skia.txt"),
+    BSD_3_WEBP("BSD-3-Clause", "files/licences/bsd-3-libwebp.txt"),
+    LIBPNG("libpng-2.0", "files/licences/libpng.txt"),
+    ZLIB("Zlib", "files/licences/zlib.txt"),
+    LIBJPEG_TURBO("IJG, BSD-3-Clause, Zlib", "files/licences/libjpeg-turbo.txt"),
+    GPL_2_CLASSPATH("GPL-2.0 with Classpath Exception", "files/licences/gpl-2.0-classpath.txt"),
     MPL_2("MPL-2.0", "files/licences/mpl-2.0.txt"),
     UNICODE_3("Unicode-3.0", "files/licences/unicode-3.0.txt"),
 }
@@ -26,7 +36,8 @@ internal class Component(
 
 /**
  * D'après les dépendances d'exécution résolues par Gradle (`releaseRuntimeClasspath` d'app-android,
- * `runtimeClasspath` d'app-windows), indirectes comprises. À revoir quand elles changent.
+ * `runtimeClasspath` d'app-windows), indirectes comprises, plus le code contenu dans les bibliothèques natives
+ * et le JDK livré avec Windows. À revoir quand elles changent.
  */
 internal val components =
     listOf(
@@ -55,8 +66,25 @@ internal val components =
         Component("SLF4J", Licence.MIT),
         Component("QR Code generator (Project Nayuki)", Licence.MIT_NAYUKI, "Android"),
         Component("Public Suffix List (OkHttp, Guava)", Licence.MPL_2),
-        Component("Skia (Skiko)", Licence.BSD_3, "Windows"),
-        Component("ICU data (Skiko)", Licence.UNICODE_3, "Windows"),
+        // Ce que contiennent skiko-windows-x64.dll (Skiko) et jnidispatch.dll (JNA).
+        Component("Skia (Skiko)", Licence.BSD_3_SKIA, "Windows"),
+        Component("ICU (Skiko)", Licence.UNICODE_3, "Windows"),
+        Component("libpng (Skiko)", Licence.LIBPNG, "Windows"),
+        Component("zlib (Skiko)", Licence.ZLIB, "Windows"),
+        Component(
+            "libjpeg-turbo, based in part on the work of the Independent JPEG Group",
+            Licence.LIBJPEG_TURBO,
+            "Windows",
+        ),
+        Component("HarfBuzz (Skiko)", Licence.MIT_HARFBUZZ, "Windows"),
+        Component("Expat (Skiko)", Licence.MIT_EXPAT, "Windows"),
+        Component("libwebp (Skiko)", Licence.BSD_3_WEBP, "Windows"),
+        Component("Wuffs (Skiko)", Licence.APACHE_2, "Windows"),
+        // Double licence Apache-2.0 ou MIT : la première est retenue.
+        Component("SPIRV-Cross (Skiko)", Licence.APACHE_2, "Windows"),
+        Component("D3D12 Memory Allocator, AMD (Skiko)", Licence.MIT_D3D12MA, "Windows"),
+        Component("libffi (JNA)", Licence.MIT_LIBFFI, "Windows"),
+        Component("OpenJDK 17 (Eclipse Temurin)", Licence.GPL_2_CLASSPATH, "Windows"),
     )
 
 private const val BLOCK_LINES = 8

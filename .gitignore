@@ -4,3 +4,8 @@ local.properties
 *.apk
 .kotlin/
 .idea/
+# Clés de signature : jamais dans le dépôt.
+*.jks
+*.keystore
+*.p12
+keystore.properties

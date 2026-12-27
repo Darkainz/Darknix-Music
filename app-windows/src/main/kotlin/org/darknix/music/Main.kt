@@ -1,5 +1,6 @@
 package org.darknix.music
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -28,8 +29,10 @@ import org.darknix.music.ui.AppState
 import org.darknix.music.ui.FileSettingsStore
 import org.darknix.music.ui.Preferences
 import org.darknix.music.ui.recordHistory
+import java.awt.Image
 import java.io.File
 import java.util.Locale
+import javax.imageio.ImageIO
 
 fun main() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -68,10 +71,17 @@ fun main() {
                 isBack && event.type == KeyEventType.KeyDown && appState.back()
             },
         ) {
+            // Plusieurs tailles : Windows prend la plus proche pour la barre de titre et la barre des tâches.
+            LaunchedEffect(Unit) { window.iconImages = windowIcons() }
             App(appState, controller)
         }
     }
 }
+
+private fun windowIcons(): List<Image> =
+    listOf(16, 32, 48, 256).mapNotNull { size ->
+        object {}.javaClass.getResourceAsStream("/darknix-$size.png")?.use(ImageIO::read)
+    }
 
 /** Dans le dossier des données de l'utilisateur, à part de l'installation. */
 private fun dataFile(name: String): File {
