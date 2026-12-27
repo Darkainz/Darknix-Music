@@ -59,7 +59,7 @@ No release is published yet: these steps apply to packages you built yourself (s
 
 **Windows (64-bit).** Install [VLC](https://www.videolan.org/) (64-bit) first: it is not included, and nothing plays without it. Then use one of the two:
 
-- the MSI: run it. It installs for your user only and adds Start menu and desktop shortcuts;
+- the installer, `.exe` or `.msi` (they install the same application, pick either): run it. It installs for your user only and adds Start menu and desktop shortcuts;
 - the portable zip: extract it anywhere and run `Darknix Music.exe` in the `Darknix Music` folder.
 
 The Windows packages are not code signed, so SmartScreen is likely to show "Windows protected your PC". If you trust where the file comes from and its SHA-256 matches, choose "More info", then "Run anyway".
@@ -118,6 +118,7 @@ The result is `app-android/build/outputs/apk/release/app-android-release.apk`; `
 
 ```
 ./gradlew :app-windows:packageMsi          # app-windows/build/compose/binaries/main/msi/
+./gradlew :app-windows:packageExe          # app-windows/build/compose/binaries/main/exe/
 ./gradlew :app-windows:packagePortableZip  # app-windows/build/compose/binaries/main/portable/
 ```
 
@@ -178,7 +179,7 @@ Aucune version n'est publiée pour l'instant : ces étapes valent pour des paque
 
 **Windows (64 bits).** Installez d'abord [VLC](https://www.videolan.org/) (64 bits) : il n'est pas inclus, et rien ne se lit sans lui. Puis au choix :
 
-- le MSI : lancez-le. Il installe pour votre seul compte et ajoute des raccourcis au menu Démarrer et sur le bureau ;
+- l'installateur, `.exe` ou `.msi` (ils installent la même application, au choix) : lancez-le. Il installe pour votre seul compte et ajoute des raccourcis au menu Démarrer et sur le bureau ;
 - le zip portable : décompressez-le où vous voulez et lancez `Darknix Music.exe` dans le dossier `Darknix Music`.
 
 Les paquets Windows ne sont pas signés : SmartScreen affichera probablement « Windows a protégé votre ordinateur ». Si vous faites confiance à la provenance du fichier et que son SHA-256 correspond, choisissez « Informations complémentaires », puis « Exécuter quand même ».
@@ -237,5 +238,6 @@ Le résultat est `app-android/build/outputs/apk/release/app-android-release.apk`
 
 ```
 ./gradlew :app-windows:packageMsi          # app-windows/build/compose/binaries/main/msi/
+./gradlew :app-windows:packageExe          # app-windows/build/compose/binaries/main/exe/
 ./gradlew :app-windows:packagePortableZip  # app-windows/build/compose/binaries/main/portable/
 ```

@@ -60,7 +60,7 @@ compose.desktop {
         }
 
         nativeDistributions {
-            targetFormats(TargetFormat.Msi)
+            targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = appName
             packageVersion = appVersion
             vendor = "Darkainz"
@@ -83,7 +83,7 @@ compose.desktop {
     }
 }
 
-// La même image d'application que le MSI, en zip : à décompresser et lancer sans installation.
+// La même image d'application que les installateurs, en zip : à décompresser et lancer sans installation.
 tasks.register<Zip>("packagePortableZip") {
     group = "compose desktop"
     description = "Zip portable de l'application Windows."
